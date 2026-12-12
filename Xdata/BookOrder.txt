@@ -1,73 +1,73 @@
-Gen
-Ex
-Lev
-Num
-Dtn
-Jos
-Ri
-Rut
-1 Sam
-2 Sam
-1 Kön
-2 Kön
-1 Chr
-2 Chr
-Esra
-Neh
-Tob
-Jdt
-Est
-Ijob
-Ps
-Spr
-Koh
-Hld
-Weish
-Sir
-Jes
-Jer
-Klgl
-Bar
-Ez
-Dan
-Hos
-Joel
-Am
-Obd
-Jona
-Mi
-Nah
-Hab
-Zef
-Hag
-Sach
-Mal
-1 Makk
-2 Makk
-Mt
-Mk
-Lk
-Joh
-Apg
-Röm
-1 Kor
-2 Kor
-Gal
-Eph
-Phil
-Kol
-1 Thess
-2 Thess
-1 Tim
-2 Tim
-Tit
-Phlm
-Hebr
-Jak
-1 Petr
-2 Petr
-1 Joh
-2 Joh
-3 Joh
-Jud
-Offb
+Genesis; Gen
+Exodus; Ex
+Levitikus; Lev
+Numeri; Num
+Deuteronomium; Dtn
+Josua; Jos
+Richter; Ri
+Rut; Rut
+1Samuel; 1Sam
+2Samuel; 2Sam
+1Könige; 1Kön
+2Könige; 2Kön
+1Chronik; 1Chr
+2Chronik; 2Chr
+Esra; Esra
+Nehemia; Neh
+Tobit; Tob
+Judit; Jdt
+Ester; Est
+Ijob; Ijob
+Psalm; Ps
+Sprichwörter; Spr
+Kohelet; Koh
+Hohelied; Hld
+Weisheit; Weish
+Jesus-Sirach; Sir
+Jesaja; Jes
+Jeremia; Jer
+Klagelieder; Klgl
+Baruch; Bar
+Ezechiel; Ez
+Daniel; Dan
+Hosea; Hos
+Joel; Joel
+Amos; Am
+Obadja; Obd
+Jona; Jona
+Micha; Mi
+Nahum; Nah
+Habakuk; Hab
+Zefania; Zef
+Haggai; Hag
+Sacharja; Sach
+Maleachi; Mal
+1Makkabäer; 1Makk
+2Makkabäer; 2Makk
+Matthäus; Mt
+Markus; Mk
+Lukas; Lk
+Johannes; Joh
+Apostelgeschichte; Apg
+Römer; Röm
+1Korinther; 1Kor
+2Korinther; 2Kor
+Galater; Gal
+Epheser; Eph
+Philipper; Phil
+Kolosser; Kol
+1Thessalonicher; 1Thess
+2Thessalonicher; 2Thess
+1Timotheus; 1Tim
+2Timotheus; 2Tim
+Titus; Tit
+Philemon; Phlm
+Hebräer; Hebr
+Jakobus; Jak
+1Petrus; 1Petr
+2Petrus; 2Petr
+1Johannes; 1Joh
+2Johannes; 2Joh
+3Johannes; 3Joh
+Judas; Jud
+Offenbarung; Offb
