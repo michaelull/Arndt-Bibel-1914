@@ -1,73 +1,73 @@
-Genesis; Gen; 1Mos; AT; 1; 50
-Exodus; Ex; 2Mos; AT; 1; 40
-Levitikus; Lev; 3Mos; AT; 1; 27
-Numeri; Num; 4Mos; AT; 1; 36
-Deuteronomium; Dtn; 5Mos; AT; 1; 34
-Josua; Jos; Jos; AT; 1; 24
-Richter; Ri; Rich; AT; 1; 21
-Rut; Rut; Rut; AT; 1; 4
-1Samuel; 1Sam; 1Sam; AT; 1; 31
-2Samuel; 2Sam; 2Sam; AT; 1; 24
-1Könige; 1Kön; 1Koe; AT; 1; 22
-2Könige; 2Kön; 2Koe; AT; 1; 25
-1Chronik; 1Chr; 1Chr; AT; 1; 29
-2Chronik; 2Chr; 2Chr; AT; 1; 36
-Esra; Esra; Esr; AT; 1; 10
-Nehemia; Neh; Neh; AT; 1; 13
-Tobit; Tob; Tob; AT; 1; 14
-Judit; Jdt; Ju; AT; 1; 16
-Ester; Est; Est; AT; 1; 16
-Ijob; Ijob; Job; AT; 1; 42
-Psalm; Ps; Ps; AT; 1; 150
-Sprichwörter; Spr; Spr; AT; 1; 31
-Kohelet; Koh; Koh; AT; 1; 12
-Hohelied; Hld; Hohel; AT; 1; 8
-Weisheit; Weish; Weish; AT; 1; 19
-Jesus-Sirach; Sir; JSir; AT; 0; 51
-Jesaja; Jes; Jes; AT; 1; 66
-Jeremia; Jer; Jer; AT; 1; 52
-Klagelieder; Klgl; Klagel; AT; 0; 5
-Baruch; Bar; Baru; AT; 1; 6
-Ezechiel; Ez; Ez; AT; 1; 48
-Daniel; Dan; Dan; AT; 1; 14
-Hosea; Hos; Hos; AT; 1; 14
-Joel; Joel; Joe; AT; 1; 3
-Amos; Am; Amos; AT; 1; 9
-Obadja; Obd; Obadja; AT; 1; 1
-Jona; Jona; Jonas; AT; 1; 4
-Micha; Mi; Mic; AT; 1; 7
-Nahum; Nah; Nah; AT; 1; 3
-Habakuk; Hab; Hab; AT; 1; 3
-Zefania; Zef; Zeph; AT; 1; 3
-Haggai; Hag; Hagg; AT; 1; 2
-Sacharja; Sach; Sach; AT; 1; 14
-Maleachi; Mal; Mal; AT; 1; 4
-1Makkabäer; 1Makk; 1Mak; AT; 1; 16
-2Makkabäer; 2Makk; 2Mak; AT; 1; 15
-Matthäus; Mt; Mt; NT; 1; 28
-Markus; Mk; Mk; NT; 1; 16
-Lukas; Lk; Lk; NT; 1; 24
-Johannes; Joh; Joh; NT; 1; 21
-Apostelgeschichte; Apg; Apg; NT; 1; 28
-Römer; Röm; Roem; NT; 1; 16
-1Korinther; 1Kor; 1Kor; NT; 1; 16
-2Korinther; 2Kor; 2Kor; NT; 1; 13
-Galater; Gal; Gal; NT; 1; 6
-Epheser; Eph; Eph; NT; 1; 6
-Philipper; Phil; Phil; NT; 1; 4
-Kolosser; Kol; Kol; NT; 1; 4
-1Thessalonicher; 1Thess; 1Thes; NT; 1; 5
-2Thessalonicher; 2Thess; 2Thes; NT; 1; 3
-1Timotheus; 1Tim; 1Tim; NT; 1; 6
-2Timotheus; 2Tim; 2Tim; NT; 1; 4
-Titus; Tit; Tit; NT; 1; 3
-Philemon; Phlm; Philo; NT; 1; 1
-Hebräer; Hebr; Hebr; NT; 1; 13
-Jakobus; Jak; Jak; NT; 1; 5
-1Petrus; 1Petr; 1Petr; NT; 1; 5
-2Petrus; 2Petr; 2Petr; NT; 1; 3
-1Johannes; 1Joh; 1Joh; NT; 1; 5
-2Johannes; 2Joh; 2Joh; NT; 1; 1
-3Johannes; 3Joh; 3Joh; NT; 1; 1
-Judas; Jud; Judas; NT; 1; 1
-Offenbarung; Offb; Offenb; NT; 1; 22
+Genesis; Gen
+Exodus; Ex
+Levitikus; Lev
+Numeri; Num
+Deuteronomium; Dtn
+Josua; Jos
+Richter; Ri
+Rut; Rut
+1Samuel; 1Sam
+2Samuel; 2Sam
+1Könige; 1Kön
+2Könige; 2Kön
+1Chronik; 1Chr
+2Chronik; 2Chr
+Esra; Esra
+Nehemia; Neh
+Tobit; Tob
+Judit; Jdt
+Ester; Est
+Ijob; Ijob
+Psalm; Ps
+Sprichwörter; Spr
+Kohelet; Koh
+Hohelied; Hld
+Weisheit; Weish
+Jesus-Sirach; Sir
+Jesaja; Jes
+Jeremia; Jer
+Klagelieder; Klgl
+Baruch; Bar
+Ezechiel; Ez
+Daniel; Dan
+Hosea; Hos
+Joel; Joel
+Amos; Am
+Obadja; Obd
+Jona; Jona
+Micha; Mi
+Nahum; Nah
+Habakuk; Hab
+Zefania; Zef
+Haggai; Hag
+Sacharja; Sach
+Maleachi; Mal
+1Makkabäer; 1Makk
+2Makkabäer; 2Makk
+Matthäus; Mt
+Markus; Mk
+Lukas; Lk
+Johannes; Joh
+Apostelgeschichte; Apg
+Römer; Röm
+1Korinther; 1Kor
+2Korinther; 2Kor
+Galater; Gal
+Epheser; Eph
+Philipper; Phil
+Kolosser; Kol
+1Thessalonicher; 1Thess
+2Thessalonicher; 2Thess
+1Timotheus; 1Tim
+2Timotheus; 2Tim
+Titus; Tit
+Philemon; Phlm
+Hebräer; Hebr
+Jakobus; Jak
+1Petrus; 1Petr
+2Petrus; 2Petr
+1Johannes; 1Joh
+2Johannes; 2Joh
+3Johannes; 3Joh
+Judas; Jud
+Offenbarung; Offb
