@@ -1,0 +1,145 @@
+:root {
+	--kb_sp_fontsize:1em;
+	
+	--kb-current-startpage-width:100vw;
+}
+
+a { text-decoration:none; } /* since Bootstrap 5.3.3 necessary*/
+
+/* Scrolling content */
+.ViewportContent   { display: flex; flex-direction: column; height: 100%; overflow:visible; }
+.HeaderContent     { z-index:3; }
+.ScrollContent     { flex: 1; z-index:1; overflow-y:auto; }
+
+/* MainContent and FooterContent must be children of MainContainer
+   The footer is always at the bottom, even the page ist not filled ... */
+.MainContainer           { min-height:100%; display:flex; flex-direction: column; justify-content:space-between; }
+.MainContent             { padding-bottom:15px }
+.MainBackground			 {}
+.FooterContent           {}
+
+/* Menü */
+.navbar-light .navbar-nav .nav-link { color: rgba(0,0,0,.7); }
+.navbar-light .navbar-nav .nav-link:hover {  color: rgba(0,0,0,1); }
+
+.bg-light { background-color:rgb(130,210,100)!important; background: linear-gradient(to bottom, rgb(120,200,80), rgb(210,245,180)); } /* deprecated */
+.kb-navbar-green-light { background-color:rgb(130,210,100)!important; background: linear-gradient(to bottom, rgb(120,200,80), rgb(210,245,180)); }
+.kb-navbar-expand-always {flex-flow: row nowrap; justify-content:flex-start; }
+.kb-navbar-expand-always-items { flex-direction:row; padding-left:0.5rem }
+
+.kb_application_head     { border-top: none; border-left: none; border-right: none; border-bottom: 3px solid #8C8C8C; box-shadow: 5px 5px 10px -5px rgba(0, 0, 0, 0.784314); }
+.kb_button              { vertical-align: bottom; border-radius: 5px; position:relative; display: inline-block; width:auto; padding-left:3px; padding-right:3px; height:30px; background-color:#C15703;  background: linear-gradient(to top, rgb(120,200,80), rgb(210,245,180)); box-shadow: 5px 5px 10px -5px rgba(0, 0, 0, 0.784314);  }
+.kb_button2             { vertical-align: bottom; border-radius: 5px; position:relative; display: inline-block; width:auto; padding-left:3px; padding-right:3px; height:30px; background-color:#C15703;  background: linear-gradient(to top, rgb(120,200,80), rgb(210,245,180));   }
+
+.h1, h1                   { font-size:1.9rem; }
+.h2, h2                   { font-size:1.6rem; margin-bottom:1rem; font-weight:600 }
+.h3, h3                   { font-size:1.35rem; font-weight:700 }
+.h4, h4                   { font-size:1.3rem; }
+.h5, h5                   { font-size:1.2rem; }
+.h6, h6                   { font-size:1.1rem; }
+
+.kb_page_content         { margin-top: 80px }
+
+/* Inhaltsverzeichnis: */
+.kb_content_section      { font-size: 90%; padding:7px; border:1px solid #a2a9b1; background-color:#f8f9fa }
+.kb_bible_page           { text-align:-webkit-center }
+.kb_bible_container      { width:auto; max-width: 685px; padding-left:8px; padding-right:8px; position:relative; text-align:-webkit-center }
+.kb_bible_headline       { text-align:left; border-bottom: 1px solid #a2a9b1 }
+.kb_bible_body           { width:auto; max-width: 615px; text-align:-webkit-center }
+.kb_bible_frontcover     { text-align:center; font-family: Times,"Liberation Serif"; border-style:solid; padding:3px }
+.kb_bible_singlepage     { text-align:justify; font-family: Times,"Liberation Serif"; border-style:solid; padding:40px 10px 25px 10px; background-color:white; border-width:thin; box-shadow: 4px 4px 4px -2.5px rgba(0, 0, 0, 1);  }
+.kb_bible_singlepage p	 { margin-bottom:0.5em; line-height:110%; font-size:var(--kb_sp_fontsize) }
+.kb_s_p_initialien::first-letter { font-size:calc(2.99*var(--kb_sp_fontsize)); font-weight: 500; padding-right:0.05em; margin-bottom:0px; float: left;		  line-height: 0.8em !important; }
+.kb_b_s_fontsize25		 { font-size:calc(25/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize20		 { font-size:calc(20/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize17		 { font-size:calc(17/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize15		 { font-size:calc(15/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize14		 { font-size:calc(14/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize13		 { font-size:calc(13/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize12		 { font-size:calc(12/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize11		 { font-size:calc(11/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize10_5	 { font-size:var(--kb_sp_fontsize) !important; }
+.kb_b_s_fontsize09_5	 { font-size:calc(9.5/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_b_s_fontsize09		 { font-size:calc(9/10.5*var(--kb_sp_fontsize)) !important; }
+.kb_dist_00 { margin-bottom:0.0em }
+.kb_dist_02 { margin-bottom:0.2em }
+.kb_dist_05 { margin-bottom:0.5em }
+.kb_dist_18 { margin-bottom:1.8em }
+.kb_dist_40 { margin-bottom:4em }
+.kb_dist_50 { margin-bottom:5em }
+.kb_dist_60 { margin-bottom:6em }
+.kb_dist_80 { margin-bottom:8em }
+.kb_dist_100 { margin-bottom:10em }
+.kb_dist_120 { padding-bottom:12em } /* div & margin-bottom: Following Text was within the margin */
+
+.kb_bible_text_section   { text-align:justify; }
+
+
+/* Html-Seiten: Kontakt, Datenschutz, Impressum, ... */
+/* Body after header menü */
+.kb_bodywindow           { margin-top: 80px }
+.kb_bodycontent          { width:auto; max-width: 850px; margin-left:8px; margin-right:8px; }
+/* Headlines */
+.kb_headline             { text-align:left; max-width: 730px; margin-top:18px; margin-bottom:8px; }
+.kb_text_section_textalign_left { width:auto; max-width: 730px; text-align:left; }
+.kb_text_section_textalign_justify { width:auto; max-width: 730px; text-align:left; }
+.kb_textalign_left		{ text-align:left; }
+.kb_textalign_justify	{ text-align:left; }
+
+/* Footer */
+.vcenterstyle1           { display: table; width: 100%; height: 100%; }
+.vcenterstyle2           { display: table-cell; vertical-align: middle; }
+
+#svg0 {
+  width: 100vw;
+  height: 100vh;
+}
+/* Nur wegen Schönheit. Der Text schaut so schöner aus (ansonsten viel weiß zwischen den Wörtern) */
+@media only screen and (min-width: 730px) {
+   .kb_text_section_textalign_justify, .kb_textalign_justify {
+      text-align:justify;
+   }
+}
+@media only screen and (min-width: 550px)  {
+	.kb_bible_singlepage { padding-left:40px; padding-right:40px; }
+}
+@media only screen and (min-width: 450px) and (max-width: 550px)  {
+	.kb_bible_singlepage { padding-left:20px; padding-right:20px; }
+}
+
+
+.kb_hr_small             { margin-left: 15em;  margin-right: 15em; }
+.kb_hr_wide              { margin-left: 5em;  margin-right: 5em; }
+
+.table-container { max-width:31em; height:500px; overflow-y:scroll; margin-bottom:10px }
+.table { display: table; max-width:30em; border-spacing: 0.0em; }
+.table-header-row {display: table-row;   font-weight:500; background-color: #4CAF50;  color: white; scroll-margin-top:20px; position: sticky; top:0px; padding-top:6px; margin-bottom:10px; z-index: 2; }
+.table-row {display: table-row; border: 1px solid #ddd; padding: 8px; }
+div.table-row:nth-child(even){background-color: #f2f2f2;}
+.table-cell {display: table-cell; border: 1px solid #ddd; padding: 8px; }
+
+  
+  
+
+.control_distance        { margin:0px 25px 0px 0px; }
+.fixed_footer
+{
+	position:fixed;
+	bottom:0;
+    width: 100%;
+}
+.footer {
+  width: 100%;
+  height: 60px; /* Set the fixed height of the footer here */
+  background-color: beige;
+}
+
+/* Custom page CSS
+ * Not required for template or sticky footer method.
+ * -------------------------------------------------- */
+
+.kb_footer_container { text-align:center; width: auto; max-width: 680px; padding: 0 15px; border-top:1px solid #DCDCDC; box-shadow: 5px -2px 8px -4px rgb(0 0 0 / 78%); background:linear-gradient(to bottom, #FAFAED, #F5F5DC) }
+.kb_footer_container .text-muted {
+  margin: 20px 0;
+}
+

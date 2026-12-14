@@ -1,0 +1,225 @@
+'use strict';
+
+const BUILD='build'; // searchParam name: build 
+const VER='ver';     // searchParam name: ver (for version)
+const VER_OLD='v';   // searchParam name: v (for version); deprecated since 2.1.007
+
+var kbTimeStart=Date.now();
+
+function kbGetVersionFileContentJson()
+{
+	const versionNode=document.getElementById("version_id");
+	const appKey=versionNode.getAttribute('app_key');
+	const json = JSON.parse(versionNode.text);
+	json.appKey=appKey;
+	
+	KbVersionFile.normalize(json);
+	
+	return json;
+}
+
+class KbVersionFile
+{
+	constructor(versionFileAsJsonObj)
+	{
+		this.mJson=versionFileAsJsonObj;
+		this.mVersionObjs={};
+	}
+	/* Format of json (after KbVersionFile.normalize):
+	{ 
+	"Website":{ 
+		"Offline": { "version":"2.0.025", "build":0 },
+		"BibleApp":{ "program": { "version":"2.0.025", "build":0 }, "data":{"version":"1.6.007b", "bibles":{ "HB":"HB.2d" }}},
+		"Themes":  { "program": { "version":"2.0.025", "build":0 }, "data":{"version":"2.0.016" } }
+	},
+	"Installer":{"version":"2.0.013", "build":12 }
+	}		
+	*/
+	static normalize(json) {
+		const Website=json.Website;
+		Website.BibleApp.program=Website.program;
+		Website.Themes.program=Website.program;
+		delete Website.program;
+		
+		json.Website=Website;
+		return json;
+		
+	}
+	resolveVersionLink(keyArr)
+	{
+		var obj=this.mJson;
+		for (let key of keyArr)
+			obj=obj[key];
+		return obj;
+	}
+	versionPairJson_ofCurrentWebsite() { 
+		return this.mJson.Website[this.mJson.appKey]; 
+	}
+	versionPair_ofCurrentWebsite() { 
+		if (!this.mVersionPair)
+			this.mVersionPair=new KbVersionPair(this.versionPairJson_ofCurrentWebsite());
+		return this.mVersionPair; 
+	}
+	_versionOf(key) {
+		const versionObjs=this.mVersionObjs;
+		if (!versionObjs[key])
+			versionObjs[key]=new KbSwVersion(this.mJson[key]);
+		return versionObjs[key]; 
+	}
+	installerWebsiteVersion() { return this._versionOf('Installer'); }
+	appDomainContentVersion() { return this._versionOf('AppContent'); }
+	sha512Version() { return this._versionOf('SHA512'); }
+}
+
+class KbSwIDB {
+	constructor()
+	{
+		this.mDB=null;
+		this.mIndexedDBName="k-bibel";
+		this.mObjectStoreNames=['Installations', 'Map', 'Bookmarks'];
+		this.mObjectStoreWrappers=new Map();
+		
+		for (let name of this.mObjectStoreNames)
+			this.mObjectStoreWrappers.set(name, new KbIdbObjectStore(this, name));
+	}
+	async db() 
+	{
+		if (null==this.mDB)
+			await this._dbOpen();
+		return this.mDB;
+	}
+
+	_dbOpen()
+	{
+		const thisPtr=this;
+		return new Promise(function(resolve, reject) {
+			const version=2;
+			const dbOpenRequest = self.indexedDB.open(thisPtr.mIndexedDBName, version);
+			dbOpenRequest.onupgradeneeded = function(event) {
+				var db = event.target.result;
+				const existingNames=db.objectStoreNames;
+				
+				for (let name of thisPtr.mObjectStoreNames)
+				{
+					if (existingNames.contains(name))
+						continue;
+					var objectStore = db.createObjectStore(name, { autoIncrement: true });
+				}
+			
+				// objectStore.createIndex("Key", "", { unique: true });
+				// objectStore.createIndex("Value", "", { unique: false });
+				
+			}
+			dbOpenRequest.onsuccess = function(event) {
+				thisPtr.mDB=event.target.result;
+				resolve(thisPtr.mDB);
+			}
+			dbOpenRequest.onerror = function(event) {
+				reject('Error loading database.'+event.target);
+			}
+		});
+	}
+	getObjectStoreWrapper(name) { return this.mObjectStoreWrappers.get(name); }
+}
+
+class KbIdbObjectStore
+{
+	constructor(dbWrapper, objectStoreName) {
+		this.mDBWrapper=dbWrapper;
+		this.mObjectStoreName=objectStoreName;
+	}
+	async getAllKeys() {
+		const obj=await this._openStore('readonly');
+		const idbRequest=obj.store.getAllKeys();
+		return await this._getIDBRequestResult(idbRequest); 
+	}
+	async getItem(key) {
+		const obj=await this._openStore('readonly');
+		const idbRequest=obj.store.get(key);
+		return await this._getIDBRequestResult(idbRequest);
+	}
+	async setItem(key, value) {
+		const obj=await this._openStore('readwrite');
+		const idbRequest=obj.store.put(value, key);
+		const res=await this._getIDBRequestResult(idbRequest);
+		obj.transaction.commit();
+		return res;
+	}
+	async removeItem(key) {
+		const obj=await this._openStore('readwrite');
+		const idbRequest=obj.store.delete(key);
+		const res=await this._getIDBRequestResult(idbRequest);
+		obj.transaction.commit();
+		return res;
+	}
+	_getIDBRequestResult(idbRequest)
+	{
+		const thisPtr=this;
+		return new Promise(function(resolve, reject) {
+			idbRequest.onsuccess = function(event) {
+				const val=event.target.result;
+				resolve(val);
+			}
+			idbRequest.onerror = function(event) {
+				reject('Error getting value.'+event.target);
+			}
+		});
+	}
+	async _openStore(mode) {
+		const db=await this.mDBWrapper.db();
+		
+		const transaction = db.transaction(this.mObjectStoreName, mode); // IDBTransaction
+		const store = transaction.objectStore(this.mObjectStoreName); // IDBObjectStore
+		return {transaction:transaction, store:store};
+	}
+}
+
+class KbIdbDescrList {
+	constructor(imp) {
+		this.mImp=imp; // imp: KbIdbObjectStore
+	}
+	async getAllKeys() { return await this.mImp.getAllKeys(); }
+	async setIdbEntry(descr) {
+		const key=descr._key();
+		const idbObj=descr._idbObject();
+		return await this.mImp.setItem(key, idbObj);
+	}
+	async removeIdbEntry(key) {
+		await this.mImp.removeItem(key);
+	}	
+}
+
+function kb_sleep(milliseconds, val) {
+	return new Promise(resolve => setTimeout(resolve, milliseconds, val));
+}
+
+function kbGetFileExtension(filename) {
+	return filename.substring(filename.lastIndexOf('.')+1);
+}
+
+function kbGetFileBasename(filename) {
+	var iPos=filename.lastIndexOf('.');
+	if (-1==iPos)
+		iPos=filename.length;
+	return filename.substring(0, iPos);
+}
+
+function kbGetPlatform() {
+	if (!('userAgentData' in navigator))
+		return undefined;
+	const u=navigator.userAgentData;
+	if (!('platform' in u))
+		return undefined;
+	return u.platform;
+}
+
+function kbApply_Platform_Store_DocElemAttrs() {
+	const store=storageGetItem('SW.Store', 'None');
+	const docElem=document.documentElement;
+	if (store)
+		docElem.setAttribute('kb-store', store);
+	
+	const platform=kbGetPlatform();
+	if (platform)
+		docElem.setAttribute('kb-platform', platform);
+}

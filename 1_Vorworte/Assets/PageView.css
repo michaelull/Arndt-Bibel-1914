@@ -1,0 +1,81 @@
+
+:root {
+	--kb_left_margin:0.5rem;
+	--kb_space:1rem;
+	--kb_std_border_padding_top:50px;
+	--kb_std_border_padding_bottom:30px;
+	--kb_external_link_size:25px;
+	--kb_external_link_margin:10px;
+}
+
+
+.PageViewContentInner { display:flex; flex-direction:row; height:100% }
+
+.kb_tree_ctrl { padding-left:0px; padding-right:0px; width:215px; min-width:215px; /* overflow-y:auto */ }
+/* .kb_page_view { position:absolute; left:215px; top:0; right:0; background-color:#d0d0d0 } */
+.kb_page_view { height:100%; overflow:auto; background-color:#d0d0d0 }
+.kb_page_view_inner {  }
+
+.kb_nav-link { padding:.15rem .3rem; } /* padding of <a> */
+
+.kb_ml-0 { margin-left:var(--kb_left_margin); font-size:calc(1.1*var(--kb_sp_fontsize)); font-weight:750 }
+.kb_ml-1 { margin-left:calc(var(--kb_left_margin) + var(--kb_space)); font-weight:500 }
+.kb_ml-2 { margin-left:calc(var(--kb_left_margin) + 2*var(--kb_space)); }
+.kb_my-0_5 { margin-bottom:0.2rem }
+.kb_mb-0_1 { margin-bottom:0.1rem }
+.kb_mb-0_3 { margin-bottom:0.3rem }
+
+/*sp: single page */
+.kb_center_sp 	{ margin-left:auto; margin-right:auto; padding:30px 20px 30px 20px; }
+/*dp: double page*/
+.kb_center_dp 	{ margin-left:auto; margin-right:auto; padding:30px 20px 30px 20px; }
+/*brutto: full page size (with border) */
+.kb_sp_brutto_dig { margin-left:auto; margin-right:auto; background-color:white; border-style:solid; border-width:thin; box-shadow: 4px 4px 4px -2.5px rgba(0, 0, 0, 1);  }
+/*.kb_dp_brutto_org { margin-left:auto; margin-right:auto; background-color:white; border-style:solid; border-width:thin; box-shadow: 4px 4px 4px -2.5px rgba(0, 0, 0, 1);  }*/
+.kb_cover_border { padding:40px 10px 25px 10px; }
+.kb_std_border	{ padding:var(--kb_std_border_padding_top) 50px var(--kb_std_border_padding_bottom) 50px; }
+.kb_sp_brutto_dig p	{ margin-bottom:0.5em; line-height:120%; }
+/*netto: netto page (page size minus border) */
+.kb_sp_netto 	{ text-align:justify; font-family: Times, "Liberation Serif"; font-size:var(--kb_sp_fontsize); }
+
+.kb_modern_font { font-family:var(--font-family-sans-serif); }
+
+.kb_page { display:block; margin-left:auto; margin-right:auto; }
+
+.draggable {
+  cursor: move;
+}
+
+@media only screen and (max-width: 650px) {
+	.kb_center_sp	{ padding-left:5px; padding-right:5px; }
+	.kb_std_border	{ padding-left:20px; padding-right:20px; }
+}
+
+
+@media only screen and (max-width: 550px) {
+	.PageViewContentInner  { display:block; position:relative; }
+	.kb_tree_ctrl	{ position:absolute; left:0; top:0; bottom:0; z-index:3  }
+	.kb_page_view	{ left:0; height:100% } 
+}
+
+@media only screen and (max-width: 350px) {
+	.kb_center_sp	{ padding-left:0px; padding-right:0px; }
+	.kb_std_border	{ padding-left:5px; padding-right:5px; }
+}
+
+/** class definitions for page view pages ... (für Seiten der Seitenansicht nach BibleId getrennt)**/
+
+.QuellennachweisTable > * td { text-align:left; vertical-align:top; padding-bottom:10px; }
+
+
+.BRN_HistoryTable > * th { position: sticky; top: 0; background-color:white }
+
+.BRN_HistoryTable > * th, .BRN_HistoryTable > * td { 
+    vertical-align:top; padding-left:5px; padding-right:5px; border-left:solid }
+	
+.BRN_HistoryTable > * th:nth-child(1) { border-left:none; text-align:center; font-size:0.7em; }
+.BRN_HistoryTable > * th:nth-child(2) { text-align:center; font-size:0.7em; }
+.BRN_HistoryTable > * th:nth-child(3) { text-align:center; vertical-align:middle; font-size:1.3em; }
+
+.BRN_HistoryTable > * td:nth-child(1) { border-left:none; text-align:center; }
+.BRN_HistoryTable > * td:nth-child(2) { text-align:center; }

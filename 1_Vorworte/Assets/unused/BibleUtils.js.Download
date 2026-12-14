@@ -1,0 +1,2343 @@
+'use strict';
+class KbTxtParser
+{
+	static scanDigits(text, i)
+	{
+		const len=text.length;
+		var ch;
+		for ( ; i<len; i++)
+		{
+			ch=text.charAt(i);
+			if (false==Character_isDigit(ch))
+				break;
+		}
+		return i;
+	}
+	static skipSpaces(text, i)
+	{
+		var len=text.length;
+		while (i<len)
+		{
+			var ch=text.charAt(i);
+			if (' '!=ch)
+				break;
+			i++;
+		}
+		return i;
+	}
+}
+
+class KbParserEx
+{
+	skipVulgataCn(text, i)
+	{
+		const iInital=i;
+		var ch=text.charAt(i);
+		if ('('!=ch)
+			return i;
+		i++;
+		var iStart=KbTxtParser.skipSpaces(text ,i);
+		var iEnd=i=KbTxtParser.scanDigits(text, iStart);
+		if (i>=text.length)
+			return iInital; // no success 
+		
+		if (0==iEnd-iStart)
+			return iInital; // no success 
+		
+		ch=text.charAt(i);
+		if (')'!=ch)
+			return iInital;
+		
+		i++;
+		i=KbTxtParser.skipSpaces(text ,i);
+		if (i>=text.length)
+			return iInital;
+		
+		ch=text.charAt(i);
+		if (','!=ch)
+			return iInital;
+		return i;
+	}
+	scanPostChars(text, i)
+	{
+		while (true)
+		{
+			var ch=text.charAt(i);
+			if (!('a'<=ch && ch<='z'))
+				return i;
+			
+			i++;
+			if (i>=text.length)
+				return i;
+		}
+	}
+}
+
+class BibleVerseReference {   
+
+	// negative results are parse errors (at that position without the negative sign)
+	constructor()
+	{
+		this.mChapterNumber=-1000;
+		this.mVerseNumber=-1000;
+	}
+	clone() { return Object_clone(this); }
+	equals(other)
+	{
+		return (this.mChapterNumber==other.mChapterNumber && this.mVerseNumber==other.mVerseNumber && this.mSymbolName===other.mSymbolName)
+	}
+	isWordRefFootnote()
+	{
+		return undefined!=this.mSymbolName;
+	}
+	static NOT_INITALIZED()
+	{
+		return -1000;
+	}
+	static NOT_INITALIZED_STR() { return '-1000'; }
+	isParseError(i)
+	{
+		return i<0;
+	}
+	parsePosOfError(result)
+	{
+		if (result>=0)
+			throw "programm error - invalid argument";
+		return -result;
+	}
+	parse(text, i)
+	{
+		var result=this._parse(text, i);
+		if (this.isParseError(result))
+			return result;
+			
+		if (BibleVerseReference.NOT_INITALIZED()==this.mChapterNumber)
+		{
+			this.mChapterNumber=this.mVerseNumber;
+			this.mVerseNumber=BibleVerseReference.NOT_INITALIZED();
+		}
+		return result;
+	}
+	_parse(text, i)
+	{
+		if (undefined==i)
+			i=0;
+
+		var iStartPos=i;
+		var len=text.length;
+		if (i<len && text.substr(i).startsWith('Fn'))
+			return this._parseFn(text, i);
+
+		var ch;
+		for ( ; i<len; i++)
+		{
+			ch=text.charAt(i);
+			if (false==Character_isDigit(ch))
+				break;
+		}
+		var iPosAfterFirstDigit=i;
+		if (0==iPosAfterFirstDigit-iStartPos)
+			return -iPosAfterFirstDigit; // negativ: error
+		var number=-1;
+		try
+		{
+			var numberStr=text.substring(iStartPos, iPosAfterFirstDigit);
+			number=parseInt(numberStr);
+		}
+		catch (exec)
+		{
+			return -iStartPos; // negativ: error
+		}			
+		if (i>=len)
+		{
+			this.mVerseNumber=number;
+			return i;
+		}
+		i=this._skipSpaces(text, i);
+		ch=text.charAt(i);
+		if (';'==ch)
+		{
+			this.mVerseNumber=number;
+			return i;
+		}
+		
+		if (this.mParserEx)
+		{
+			const iExStart=i;
+			i=this.mParserEx.skipVulgataCn(text, i);
+			if (i>iExStart)
+				ch=text.charAt(i);
+		}
+		
+		if (','!=ch)
+		{
+			this.mVerseNumber=number;
+			// return this._parseFn(text, i);
+			return i;
+		}
+		this.mChapterNumber=number;
+		i++;
+		i=this._skipSpaces(text, i);
+		var iPos_SecondDigit=i;
+		for ( ; i<len; i++)
+		{
+			ch=text.charAt(i);
+			if (false==Character_isDigit(ch))
+				break;
+		}
+		var iPosAfterSecondDigit=i;
+		if (0==iPos_SecondDigit-iPosAfterSecondDigit)
+		{
+			//if (mAllioliFootnoteParsingAllowed)
+			//	return parseAllioliFootnote(text, i);
+			//else
+				return -iPos_SecondDigit;  // negativ: error
+		}
+		try
+		{
+			var verseNumberStr=text.substring(iPos_SecondDigit, iPosAfterSecondDigit);
+			this.mVerseNumber=parseInt(verseNumberStr);
+		}
+		catch (exec)
+		{
+			return -iPos_SecondDigit;   // negativ: error
+		}
+		i=this._skipSpaces(text, i);
+		return i; // return this._parseFn(text, i);
+	}
+	_parseFn(text, i, passRef)
+	{
+		if (undefined==passRef)
+			passRef=this;
+		if (!text.startsWith('Fn', i))
+			return i;
+		return this._parseFnBody(text, i+2, i);
+	}
+	_parseFnBody(text, i, iHeadStart)
+	{
+		const len=text.length;
+		i=this._skipSpaces(text, i);
+		var ch, iSymbStart=i, iSymbEnd=i;
+		for (; i<len; i++)
+		{
+			ch=text.charAt(i);
+			if (Character_isDigit(ch) || '*'==ch) // ',' (Komma): VerseRefSymbolName. Bsp.: Fn 12,46 (in SGH.HR Mk 3)
+				continue;
+			if (','==ch)
+			{
+				if (!(this instanceof BiblePassageReference))
+					return -iHeadStart;
+				this.mIsVRefFootnote=true;
+				continue;
+			}
+			if (this.mIsVRefFootnote && ('.'==ch || '-'==ch))
+				continue;
+			break;
+		}
+		iSymbEnd=i;
+		if (iSymbStart==i)
+			return iHeadStart;
+			
+		this.mSymbolName=text.substring(iSymbStart, iSymbEnd).trim();
+		if (this.mIsVRefFootnote && undefined!=this.mKbFormat && this.mbKbFormat_incomplete)
+		{
+			this.mKbSymbolFormat=this.mSymbolName;
+		}
+		return iSymbEnd;
+	}
+	_skipSpaces(text, i) { return KbTxtParser.skipSpaces(text, i); }
+	chapterAndVerseNumberToString()
+	{
+		if (BibleVerseReference.NOT_INITALIZED()==this.mVerseNumber)
+			return this.mChapterNumber+"";
+		else
+			return this.mChapterNumber+","+this.mVerseNumber;
+	}
+}
+BibleVerseReference.sFnSeparator=';';
+
+class KbSpecialRef extends BibleVerseReference
+{
+	setLastSpRef(lastSpRef) {
+		this.mLastSpRef=lastSpRef;
+		this.mNextSpRef=null;
+		if (null!=lastSpRef)
+			lastSpRef.mNextSpRef=this;
+	}	
+	toString() {
+		var str='';
+		if (undefined!=this.mPreChars)
+			str+=this.mPreChars;
+		if (undefined!=this.mPreSep)
+			str+=this.mPreSep;
+		if (BibleVerseReference.NOT_INITALIZED()!=this.mChapterNumber && !(true===this.mChapterNumberHidden))
+		{
+			str+=this.mChapterNumber;
+			str+=',';
+		}
+		str+=this.mVerseNumber;
+		if (undefined!=this.mPostChars)
+			str+=this.mPostChars;
+		return str;
+	}
+	refList() { return [this]; }
+}
+
+class BiblePassageReference extends BibleVerseReference
+{
+	constructor(bookInfoTable)
+	{
+		super();
+		this.mBookNumber=undefined;
+		this.mBookAbbr=-1000;
+		this.mBookInfoTable=bookInfoTable;
+		this.mExtensionList=[this];
+	}
+	clone() // make deep clone ...
+	{
+		const clone = Object_clone(this);
+		const len=this.mExtensionList.length;
+		clone.mExtensionList=[clone];
+		for (let i=1; i<len; i++)
+			clone.mExtensionList.push(this.mExtensionList[i].clone());
+		return clone;
+	}
+	isVerseRefFootnote()
+	{
+		return true===this.mIsVRefFootnote;
+	}
+	equals(other)
+	{
+		// pointer / reference equal ...
+		if (this===other)
+			return true;
+		
+		if (undefined==this.mBookInfo || undefined==other.mBookInfo)
+			throw "equals not implemented for Reference without mBookInfo set.";
+		if (this.mBookInfo!=other.mBookInfo)
+			return false;
+		if (false==super.equals(other))
+			return false;
+		const len=this.mExtensionList.length;
+		if (len!=other.mExtensionList.length)
+			return false;
+		for (let i=1; i<len; i++)
+		{
+			if (false==this.mExtensionList[i].equals(other.mExtensionList[i]))
+				return false;
+		}
+		return true;
+	}
+	init(bNode)
+	{
+		const bibleBook=(bNode instanceof BibleBook)?bNode : bNode.bibleBook();
+		var cn, vn=BibleVerseReference.NOT_INITALIZED();
+		if (bNode instanceof BibleChapter)
+			cn=bNode.chapterNumber();
+		else if (bNode instanceof BibleVerse)
+		{
+			cn=bNode.mParent.chapterNumber();
+			vn=bNode.verseNumber();
+		}
+		else
+			cn=vn;
+		this.initWithBookInfo(bibleBook.mBookInfo, cn, vn);
+	}
+	initWithBookInfo(bookInfo, chapterNumber, verseNumber)
+	{
+		this._initFromBookInfo(bookInfo);
+		this.mChapterNumber=chapterNumber;
+		this.mVerseNumber=verseNumber;
+	}
+	_initFromBookInfo(bookInfo)
+	{
+		var lbn=globalData.displayLongBookName();
+		this.mBookInfo=bookInfo;
+		this.mBookAbbr=lbn?bookInfo.CaptionLoccumShortWithoutNumber : bookInfo.mBookAbbrWithoutNumber;
+		// in case of Jesus Sirach ...
+		this.mBookAbbr=this.mBookAbbr.replace(" ", "");
+		this.mBookNumber=bookInfo.mBookNumber;
+		if (undefined!=this.mKbFormat)
+		{
+			this.mKbFormat=undefined;
+			this.mbKbFormat_incomplete=undefined;
+		}
+	}
+	// positive result: sucess (and result is parse position)
+	// negative result: failure (and result is parse position)
+	parsePassage(text, i)
+	{
+		this.mKbFormat='';
+		this.mbKbFormat_incomplete=true;
+		if (undefined==i)
+			i=0;
+
+		var len=text.length;
+		var ch;
+		for ( ; i<len; i++)
+		{
+			ch=text.charAt(i);
+			if (' '==ch)
+				continue;
+			if (true==Character_isDigit(ch))
+			{
+				i=this._parseBookNumber(text, i);
+			}
+			break;
+		}
+		
+		if (i>=len)
+			return -len;  // negativ: error
+
+		var resObj=this.__parseBookAbbr(text, i);
+		
+		this.mBookAbbr=resObj.bookAbbr;
+		
+		// Jesus Sirach ...
+		if (this.mBookAbbr.toUpperCase().levenstein("JESUS")/"JESUS".length<=1/5)
+		{
+			resObj=this.__parseBookAbbr(text, resObj.iDigitPos);
+			this.mBookAbbr=this.mBookAbbr+resObj.bookAbbr;
+		}
+		i=resObj.iDigitPos;
+		// i=super.parse(text, i);
+		// if (this.isParseError(i))
+		//		return i;
+		return this._parseRefList(text, i);
+	}
+	parsePassageEx(biblePassageStr, i, parseDescr)
+	{
+		var result=this.parsePassage(biblePassageStr, i);
+		
+		if (undefined!=parseDescr)
+		{
+			// analyize parse result and progress ...
+			parseDescr.result=result;		
+			parseDescr.nCharsParsed=this.isParseError(result) ? this.parsePosOfError(result) : result;
+			
+			parseDescr.nCharsNotParsed=0;		
+			if (parseDescr.nCharsParsed<biblePassageStr.length)
+			{
+				var wordParser=new WordParser();
+				const remainStr=biblePassageStr.substring(parseDescr.nCharsParsed, biblePassageStr.length);
+				wordParser.parse(remainStr);
+				parseDescr.nWordsNotParsed=wordParser.mWords.length;
+				parseDescr.nCharsNotParsed=remainStr.length;
+			}
+		}
+		return result;
+	}
+	__parseBookAbbr(text, i)
+	{
+		const len=text.length;
+		const iPosAfterWhiteSpace=i;
+		
+		const iBookAbbrEnd=kb_parseLetters(text, i);
+		var iDigitPos=-1;
+		if (iBookAbbrEnd>0)
+			iDigitPos=this._skipSpaces(text, iBookAbbrEnd);
+		
+		var bookAbbr=text.substring(iPosAfterWhiteSpace, iBookAbbrEnd);
+		
+		return {bookAbbrEndPos:iBookAbbrEnd, iDigitPos:iDigitPos, bookAbbr:bookAbbr};
+	}
+	_parseBookNumber(text, i)
+	{
+		var iStartPosBookNumber=i;
+		var len=text.length;
+		var ch;
+		for ( ; i<len; i++)
+		{
+			ch=text.charAt(i);
+			if (false==Character_isDigit(ch))
+				break;
+		}
+		var iPosAfterFirstDigit=i;
+		var number;
+		try
+		{
+			var numberStr=text.substring(iStartPosBookNumber, iPosAfterFirstDigit);
+			number=parseInt(numberStr);
+		}
+		catch (exec)
+		{
+			return -iStartPosBookNumber;  // negativ: error
+		}			
+		this.mBookNumber=number;
+
+		i=this._skipSpaces(text, i);
+		if (i>=len)
+			return i;
+
+		ch=text.charAt(i);
+		if ('.'!=ch)
+			return i;
+		i++;
+
+		return this._skipSpaces(text, i);
+	}
+	_parseRefList(text, i)
+	{
+		var lastRef=this, curRef, passRef=this;
+		var len=text.length, iPosAfterLastRef=i, ch, preChar, addStr, nFootnotes=0, bLastWasFootnote=false, bFirstRun=true;
+		while (true)
+		{
+			if (i>=len)
+				return i;
+			i=this._skipSpaces(text, i);
+			if (i>=len)
+				return i;
+			
+			const splitPos=i;
+			ch=text.charAt(i);			
+			preChar=null;
+			switch (ch)
+			{
+			case ';':
+			case '-':
+			case '.':
+				if (bFirstRun)
+					return -i;
+				i=this._skipSpaces(text, i+1);
+				if (i>=len)
+				{
+					this.mbFilter=(';'==ch);
+					return (';'==ch)?i:-i;
+				}
+				preChar=ch;
+			default:
+				if (!Character_isDigit(text.charAt(i)))
+				{
+					if (!text.startsWith('Fn', i))
+					{
+						if (i==len)
+							return i;
+						if (undefined==this.mParserEx)
+							return -iPosAfterLastRef;
+						
+						const iStart=i;
+						i=this.mParserEx.scanPostChars(text, i);
+						if (i==len)
+							return i;
+						if (iStart==i)
+							return -iPosAfterLastRef;
+						continue;
+					}
+					
+					if (0==nFootnotes && 1==this.mExtensionList.length && this.mVerseNumber==BibleVerseReference.NOT_INITALIZED())
+					{
+						curRef=this;
+						if (';'!=preChar)
+							preChar=' ';
+					}
+					else
+					{
+						curRef=new BibleVerseReference();
+						curRef.mParserEx=this.mParserEx;
+						
+						if (0==nFootnotes || null==preChar)
+							preChar=';';
+					}
+					
+					var iNext=curRef._parseFn(text, i, this);
+					if (this.isParseError(iNext))
+							return iNext;
+					if (iNext==i)
+						return -iPosAfterLastRef;  // nothing parsed ...
+					i=iNext;
+					
+					bLastWasFootnote=true;
+				}
+				else if (bLastWasFootnote)
+				{
+					curRef=new BibleVerseReference();
+					curRef.mParserEx=this.mParserEx;
+					
+					var iNext=curRef._parseFnBody(text, i, i);
+					if (this.isParseError(iNext))
+							return iNext;
+					if (iNext==i) // nothing parsed ...
+						return -iPosAfterLastRef;
+					i=iNext;
+				}
+				else if (bFirstRun)
+				{
+					addStr='';
+					curRef=this;
+					i=super.parse(text, i);
+					if (this.isParseError(i))
+						return i;
+				}
+				else
+				{
+					addStr='|vn|'
+					curRef=new BibleVerseReference();
+					curRef.mParserEx=this.mParserEx;
+					
+					i=curRef._parse(text, i);
+					if (this.isParseError(i))
+						return -iPosAfterLastRef;
+
+					// only verse number allowed ...
+					if (BibleVerseReference.NOT_INITALIZED()!=curRef.mChapterNumber)
+					{
+						if (undefined==this.mParserEx)
+							return -iPosAfterLastRef;
+						passRef.mNextPassRef=new BiblePassageReference();
+						passRef=passRef.mNextPassRef;
+						passRef.mKbFormat='';
+						// passRef.mbKbFormat_incomplete=true;
+						Object.assign(passRef, curRef);
+						curRef=passRef;
+						
+						curRef.mSplitPos=splitPos;
+						addStr='|cn|,|vn|';
+					}
+					bLastWasFootnote=false;
+				}
+				if (bLastWasFootnote)
+				{
+					nFootnotes++;
+					if (1==nFootnotes || ';'==preChar || null==preChar)
+						addStr='Fn|fn|';
+					else
+						addStr='|fn|';
+				}
+
+				if (null!=preChar)
+				{
+					curRef.mPreChar=preChar;
+					passRef.mKbFormat+=(';'==preChar)?'; ':preChar;
+				}
+				passRef.mKbFormat+=addStr;
+				if (passRef!=curRef)
+					passRef.mExtensionList.push(curRef);
+				iPosAfterLastRef=i;
+				
+				lastRef=curRef;
+				break;
+			case 'f':
+				if (bFirstRun)
+					return -i;
+				if (undefined!=lastRef.mPostChars)
+					return -i;
+				i++;
+				if (i<len)
+				{
+					if ('f'==text.charAt(i))
+					{
+						ch='ff';
+						i++;
+					}
+				}
+				lastRef.mPostChars=ch;
+				this.mKbFormat+=lastRef.mPostChars;
+			}
+			bFirstRun=false;
+		}
+	}
+	
+	// used by Layer.js fetchPartialXmlData 
+	parseKB_Format(kb_format)
+	{
+		const strs=kb_format.split('|');
+		const refList=this.mExtensionList;
+		const refListLen=refList.length;
+		
+		const vns=new Set();
+		var i=0, ref, nextRef, ch, bVerseRefStart=false, bFootnoteRefStart=false, bFotenoteTokenFollows=false;;
+		for (let str of strs)
+		{
+			if (bFotenoteTokenFollows)
+			{
+				bFotenoteTokenFollows=false;
+				continue;
+			}
+			switch (str)
+			{
+			case '':
+			case 'bk':
+			case 'cn':
+				continue;
+			case 'vn':
+				bVerseRefStart=true;
+				ref=refList[i];
+				i++;
+				break;
+			case 'fn':
+				bFootnoteRefStart=true;
+				ref=refList[i];
+				i++;
+				break;
+			case 'fnhd':
+				bFotenoteTokenFollows=true;
+				continue;
+			default:
+				if (false==bVerseRefStart && false==bFootnoteRefStart)
+					continue;
+				for (let k=0; k<str.length; k++)
+				{
+					ch=str.charAt(k);
+					switch (ch)
+					{
+					case ';':
+					case '.':
+					case '-':
+						if (i>=refListLen)
+							continue;
+						nextRef=refList[i];
+						nextRef.mPreChar=ch;
+						break;
+					case 'f':
+						if (str.startsWith('ff', k))
+						{
+							ref.mPostChars='ff';
+							k++;
+						}
+						else 
+							ref.mPostChars='f';
+					default:
+					}
+				}
+			}
+		}
+	}
+	selectedVNumberSet()
+	{
+		function convertToSubstituteFnRef(ref) // footnote ref appears as ref with verseNumber ...
+		{
+			const n=parseInt(ref.mSymbolName);
+			if (isNaN(n))
+				return null;
+			return { mPreChar:ref.mPreChar, mVerseNumber:n, mPostChars:ref.mPostChars }
+		}
+		
+		const vns=new Set();
+		const fns=new Set();
+		var vn, lastRef=null, lastSubstFnRef=null;
+		if (this.isVerseRefFootnote())
+		{
+			fns.add(this.mSymbolName);
+			return {vns:vns, fns:fns};
+		}
+		for (let ref of this.mExtensionList)
+		{
+			// In ALL.1839 Lev 19(31) there is a ref to Bibleverse an two Footnotes ...
+			if (BibleVerseReference.NOT_INITALIZED()!=vn)
+			{
+				// handle BibleVerses ...
+				this._createSelectedSet(lastRef, ref, vns);
+				lastRef=ref;
+			}
+			if (ref.isWordRefFootnote())
+			{
+				// handle footnotes ...
+				const substFnRef=convertToSubstituteFnRef(ref);
+				if (null==substFnRef)
+				{
+					fns.add(ref.mSymbolName);
+					continue;
+				}
+				this._createSelectedSet(lastSubstFnRef, substFnRef, fns);
+				lastSubstFnRef=substFnRef;
+				continue;
+			}
+		}
+		return {vns:vns, fns:fns};
+	}
+	_createSelectedSet(lastRef, ref, vns)
+	{
+		switch (ref.mPreChar)
+		{
+		default:
+		case ';':
+		case '.':
+			var vn=ref.mVerseNumber;
+			if (BibleVerseReference.NOT_INITALIZED()==vn)
+				return;
+			vns.add(vn);
+			break;
+		case '-':
+			for (vn=lastRef.mVerseNumber+1; vn<=ref.mVerseNumber; vn++)
+				vns.add(vn);
+		}
+		switch (ref.mPostChars)
+		{
+		case 'ff':
+			vns.add(ref.mVerseNumber+1);
+			vns.add(ref.mVerseNumber+2);
+			break;
+		case 'f':
+			vns.add(ref.mVerseNumber+1);
+		default:
+		}
+	}
+
+	parseBookIdHref(href)
+	{
+		if (null==href)
+			return false;
+		var strs=href.split(" ");
+		if ("BookId:"!=strs[0])
+			return false;
+		var bookId=parseInt(strs[1]);
+		var chAndVn=strs[2];
+		
+		this.mBookInfo=this.mBookInfoTable.mId2BookInfo[bookId];
+		if (undefined==this.mBookInfo)
+			return false;
+		this._initFromBookInfo(this.mBookInfo);
+		
+		// var text=this.mBookInfo.AbbrLoccum+chAndVn;
+		// return this.parsePassage(text,0);
+		var result=super.parse(chAndVn, 0);
+		if (this.isParseError(result))
+			return false;
+		
+		if (strs.length>=4)
+		{
+			var list=strs.slice(3, strs.length); // cut the first 3 array items ...
+			
+			var i=0;
+			for (let str of list)
+			{
+				var ref;
+				var bIsFootnote=str.startsWith("Fn");
+				if (bIsFootnote && 2==str.length) 
+				{
+					// wenn wir hier sind, ist "Fn"==str ("Fn" ohne folgenden Symbolnamen)
+					this.mIsVRefFootnote=true;
+					break;
+				}
+				if (0==i && bIsFootnote && BibleVerseReference.NOT_INITALIZED()==this.mVerseNumber)
+				{
+					ref=this.mExtensionList[0];
+				}
+				else
+				{
+					ref= new BibleVerseReference();
+					this.mExtensionList.push(ref);
+				}
+				ref.mChapterNumber=this.mChapterNumber;
+				if (bIsFootnote)
+					ref.mSymbolName=str.substring(2, str.length);
+				else
+					ref.mVerseNumber=parseInt(str);
+				
+				i++;
+			}
+		}		
+		return true;
+	}
+	refList()
+	{
+		return this.mExtensionList;
+	}
+	displayBookAbbreviation(settings)
+	{
+		if (undefined===settings.bookNameType)
+			settings.bookNameType=BookNameType.eAbbrLoccum;
+		var abbr;
+		if (undefined===this.mBookInfo)
+		{
+			abbr=this.mBookAbbr
+			if (undefined!=this.mBookNumber)
+				abbr=this.mBookNumber+abbr;
+		}
+		else
+		{
+			switch (settings.bookNameType)
+			{
+			case BookNameType.eAbbrLoccum:         abbr=this.mBookInfo.AbbrLoccum; break;
+			case BookNameType.eCaptionLoccumShort: abbr=this.mBookInfo.CaptionLoccumShort; break;
+			case BookNameType.eUserAbbr:           
+				abbr=(undefined===this.mBookNumber?"":this.mBookNumber+". ") + this.mBookAbbr; 
+				break;
+			default:
+				throw "programm error - invalid argument";
+			}
+		}
+		if (false==settings.withSpace)
+		{
+			abbr=abbr.replace(" ","").replace(".", "");
+			// also without additional point ...
+			return abbr;
+		}
+		if (abbr!="Jesus Sirach")
+			abbr=abbr.replace(" ", "").replace(".", "");
+		var ch=abbr.charAt(0);
+		if (Character_isDigit(ch))
+			abbr=abbr.insertAt(1, ". ");
+		return abbr;
+	}
+	kb_format()
+	{
+		var str=this.mKbFormat;
+		if (undefined===str)
+			return this._getBkCnVn_in_KB_Format();
+		if (this.mbKbFormat_incomplete)
+			str=this._getBkCnVn_in_KB_Format()+str;
+		return str;
+	}
+	copyKbFormatFrom(aHref)
+	{
+		this.mKbFormat=aHref.getAttribute("kb_format");
+		
+		if (aHref.hasAttribute("kb_symbol_format"))
+			this.mKbSymbolFormat=aHref.getAttribute("kb_symbol_format");
+	}
+	toDisplayString(settings)
+	{
+		if (undefined==settings.withBookAbbr)
+			settings.withBookAbbr=true;
+		
+		var pass=this.printDisplayString(this.kb_format(), settings);
+		pass+=this.mbFilter?';':'';
+		return pass;
+	}
+	toDisplayStringForEditField() {
+		var settings={ withSpace:true, bookNameType:globalData.defaultBookNameType() };
+		return this.toDisplayString(settings);
+	}
+	toDisplayStringForBookmarkList(bLongBookName) {
+		const bookNameType=bLongBookName?BookNameType.eCaptionLoccumShort : BookNameType.eAbbrLoccum;
+		var settings={ withSpace:true, bookNameType };
+		return this.toDisplayString(settings);
+	}
+	toBookChapterID()
+	{
+		var pass=this.mBookInfo.AbbrLoccum;
+		pass+=(BibleVerseReference.NOT_INITALIZED()!=this.mChapterNumber)?this.mChapterNumber:'1';
+		return pass;
+	}
+	toBookIdHrefString()
+	{
+		var text="BookId: ";
+		if (undefined==this.mBookInfo)
+			throw "UnsupportedOperationException";
+		
+		text=text+this.mBookInfo.BookId+" "+this.chapterAndVerseNumberToString();
+		for (let ref of this.mExtensionList)
+		{
+			if (ref.isWordRefFootnote())
+				text+=' Fn'+ref.mSymbolName;
+			else if (this==ref)
+				continue;
+			else
+				text+=' '+ref.mVerseNumber;
+		}
+		if (this.isVerseRefFootnote())
+			text+=' Fn';
+		return text;
+	}
+	hideChapterNumber() {
+		if (undefined==this.mBookInfo)
+			return false;
+		return this.mBookInfo.hasOnlyOneChapter() && 1==this.mChapterNumber;
+	}
+	_displayCn() {
+		const cn=this.mChapterNumber;
+		const ni=BibleVerseReference.NOT_INITALIZED();
+		if (ni==cn)
+			return '';
+		if (this.hideChapterNumber())
+			return '';
+		return cn;
+	}
+	/*
+	_displaySep(bComma)
+	{
+		if (BibleVerseReference.NOT_INITALIZED()==this.mVerseNumber)
+			return '';
+		var sep=',';
+		if (this._hasOnlyOneChapter() && 1==this.mChapterNumber) // oder???: (!(false==hasOnlyOneChapter || 0==this.mChapterNumber))
+			sep='';
+		return bComma?sep:'V';
+	}
+	_displayVn()
+	{
+		const vn=this.mVerseNumber;
+		return (BibleVerseReference.NOT_INITALIZED()!=vn)?vn:'';
+	}*/
+	_toHrefChapterString()
+	{
+		var pass=(undefined==this.mBookNumber) ? this.mBookAbbr : this.mBookNumber+this.mBookAbbr;
+		pass+=this._displayCn();
+		return pass;
+	}
+	toInputFieldString(bReader)
+	{
+		var settings={ withSpace:false, bookNameType:globalData.defaultBookNameType(), bReader:bReader };
+		var format=this.kb_format();
+		if (undefined==format)
+			format=this._getBkCnVn_in_KB_Format();
+		else if (false==format.startsWith('|bk|') && false==format.includes('bk|'))
+			format='|bk| '+format; // complete format, if book was missing ...
+		if (!bReader)
+		{
+			if (this.hideChapterNumber() && false==format.includes('bk| |cn|,'))
+				format=format.replace('bk| ', 'bk|#');
+			else
+			{
+				if (format.includes('bk| |cn|,'))
+					format=format.replace('bk| |cn|,', 'bk| |cn|#');
+				else if (false==format.endsWith('|cn|'))
+					format=format.replace('bk| |cn|', 'bk| |cn|#|');
+			}
+		}
+				
+		return this.printAsHrefString(format, settings);
+	}
+	toHrefString(locObj, bibleIds, locInfoStr, bReader)
+	{
+		var strBibleIds=bibleIds;
+		const bVal=Array.isArray(bibleIds);
+		var bibleIdSep, bookSep, searchSep, eBookFolder='';
+		if (Array.isArray(bibleIds))
+			strBibleIds=DataUtils.serializeBibleCompareSet(bibleIds, 'url');
+			
+		bibleIdSep=bookSep='/';
+		searchSep='?';
+		
+		var str, hash, pass;				
+		pass=this.toInputFieldString(bReader);
+		pass+=this.mbFilter?';':'';
+		if (bReader)
+		{
+			str='';
+			hash=pass;
+			bookSep='';
+			eBookFolder='eBook';
+		}
+		else
+		{
+			var pieces=pass.split('#');
+			pass=pieces[0];
+			hash=1==pieces.length?'':pieces[1];
+			str=pass;
+		}
+			
+		if (undefined!=locInfoStr && ""!=locInfoStr)
+			str=str+searchSep+locInfoStr;
+		if (hash.length>0)
+			str+='#'+hash;
+		
+		str=locObj.workFolderAddPath(eBookFolder+bibleIdSep+strBibleIds+bookSep+str);
+		return str;
+	}
+	static _isPassRefOfRegisterBook(format)
+	{
+		return format.includes('(') && format.includes(')');
+	}
+	kb_formatOfHrefString(format, settings)
+	{
+		// overwrite format in case the ref is a footnote ...
+		var removeHash=false;
+		if (this.isVerseRefFootnote())
+		{
+			format='|bk| |cn| #Fn'+this.mKbSymbolFormat; // print always chapter number, otherwise parse error ...
+			removeHash=settings.bReader;
+		}
+		else
+		{
+			const refList=this.refList();
+			
+			if (BiblePassageReference._isPassRefOfRegisterBook(format)) // aElem of ARN-Register-Book???
+			{
+				var i=0; // ARN Register-Book is full of multiple footnote links ...			
+				for (let ref of refList)
+				{
+					if (ref.isWordRefFootnote())
+					{
+						if (i==0)
+						{
+							format='|bk| |cn| #Fn|fn|'; // print always chapter number, otherwise parse error ...
+							removeHash=settings.bReader;
+						}
+						else
+							format+=BibleVerseReference.sFnSeparator+' Fn|fn|';
+					}
+					i++;
+				}
+			}
+		}
+		if (removeHash)
+			format=format.replace('#', '');
+		if (false==settings.withSpace)
+			format=format.kbReplaceAll(' ', '');
+		format=format.replace('|htm_b|', '');
+		format=format.replace('|b_htm|', '');
+		return format;
+	}
+	printAsHrefString(format, settings)
+	{
+		format=this.kb_formatOfHrefString(format, settings);
+		settings.IsHrefString=true;
+		return this.printDisplayString(format, settings);	
+	}
+	printVerseRefSymbolName()
+	{
+		const format=this.mKbSymbolFormat;
+		return this.printDisplayString(format);
+	}
+	printDisplayString(format, settings, options)
+	{
+		if (undefined==options)
+			options={};
+		const strs=format.split('|');
+		var buf='', i=0, iLast=0, iStr=0, ref, lastCn=this.mChapterNumber, thisPtr=this;
+		const refList=this.refList();
+		
+		function splitPassageRef(middleArrArr, str_prepend_rightKB_Format)
+		{
+			// correct strs for splitting ...
+			var leftLastStr=strs[iStr-1];
+			var targetLeft='';
+			for (const middleArr of middleArrArr)
+			{
+				const source=middleArr[0]; // seperator char (or string)
+				const targetMiddle=middleArr[2]; // seperator string1
+				if (leftLastStr.endsWith(source))
+				{
+					strs[iStr-1]=leftLastStr.substr(0, leftLastStr.length-source.length)+targetMiddle;
+					targetLeft=middleArr[1]; // seperator string1
+					break;
+				}
+			}
+			
+			// footnote splitting with |fnhd| 
+			var iSplit=iStr;
+			var leftLast2Str=strs[iStr-2];
+			if ('fnhd'==leftLast2Str)
+				iSplit=iSplit-2;
+			
+			// split ref ...
+			const leftPartFormat=strs.slice(0, iSplit-1).join('|')+targetLeft;
+			var rawRightPartFormat=strs.slice(iSplit, strs.length).join('|');
+			if (rawRightPartFormat.startsWith('fnhd|'))
+				rawRightPartFormat=rawRightPartFormat.substring(5);
+			const rightPartFormat=str_prepend_rightKB_Format+rawRightPartFormat;
+			var refClone=thisPtr.clone();
+			thisPtr.mExtensionList.splice(i, thisPtr.mExtensionList.length-i);
+			
+			refClone=Object.assign(refClone, ref);
+			refClone.mExtensionList.splice(1, i);
+			
+			options.split={ leftPart:{ kb_format:leftPartFormat, passRef:thisPtr }, 
+				middlePart:strs[iSplit-1],
+				rightPart:{kb_format:rightPartFormat, passRef:refClone } };
+		}
+
+		for (iStr=0; iStr<strs.length; iStr++)
+		{
+			var str=strs[iStr];
+			switch (str)
+			{
+			case 'bk':
+				buf+=this.displayBookAbbreviation(settings);
+				break;
+			case 'cn':
+				ref=refList[i];
+				buf+=ref.mChapterNumber;
+				break;
+			case 'vn':
+				ref=refList[i];
+				const vn=ref.mVerseNumber;
+				if (options.check_cn)
+				{
+					// Wenn der Benutzer eine andere Versifikation wählt (Standard, Vulgata),
+					// kann es passieren, daß eine Vers zu einem anderen Kapitel zugeschlagen wird.
+					// In dem Fall die richtige Kapitelnummer hinzufügen ...
+					const cn=ref.mChapterNumber;
+					const nd=BibleVerseReference.NOT_INITALIZED();
+					if (nd==cn || nd==vn)
+						return buf;
+					if (cn!=lastCn)
+					{
+						splitPassageRef([['-', '', '‒'], ['.', '', '; ']], '|bk| |cn|,|'); // Achtung: kurzer und langer Bindestrich!!!
+						return null;
+					}
+				}
+				buf+=vn;
+				iLast=i;
+				i++;
+				break;
+			case 'fn':
+				ref=refList[iLast]; // Alptraum mit i und iLast ...
+				if (undefined==ref.mSymbolName)
+				{
+					ref=refList[i];
+					iLast=i;
+				}
+				if (options.check_cn)
+				{
+					const cn=ref.mChapterNumber;
+					if (cn!=lastCn)
+					{
+						if (BiblePassageReference._isPassRefOfRegisterBook(format)) // Register-Book???
+							splitPassageRef([['.', '|)', '; ']], '|bk| |cn|(|');
+						else
+							splitPassageRef([['-', '', '‒'], ['.', '', '; ']], '|bk| |cn| |fnhd| |'); // Achtung: kurzer und langer Bindestrich!!!
+						return null;
+					}
+				}
+				buf+=ref.mSymbolName;
+				if (i==iLast) // skip increment of i, when it is done by "vn"-cmd
+					i++;
+				iLast=i;
+				break;
+			case 'fnhd': // FootnoteHead
+				if (settings.IsHrefString)
+				{
+					buf+='Fn';
+					iStr++; // nächstes Array Item wäre z. B. ',Anm.' (Arndt 1914) oder 'Note' (Allioli 1839). Dieses Item überspringen ...
+				}
+				break;
+			case 'htm_b': buf+="<b>"; break;
+			case 'b_htm': buf+="</b>"; break;
+			default:
+				if (' '==str && false==settings.withSpace)
+					str='';
+				buf+=str;
+			}
+		}
+		return buf;
+	}
+	passageIdStub()
+	{
+		var bookId=this.mBookInfo.BookId;		
+		var str="BookId_"+bookId+"_"+this.mChapterNumber+"_";
+		return str;
+	}
+	passageId()
+	{
+		var str=this.passageIdStub()+this.mVerseNumber;
+		return str;
+	}
+	// parseDescr optional ...
+	resolveReference(bWithUserFeedback, parseDescr)
+	{
+		if (undefined==bWithUserFeedback)
+			bWithUserFeedback=false;
+		
+		if ( BibleVerseReference.NOT_INITALIZED()==this.mBookAbbr)
+			return null;
+		var bookInfo=this.mBookInfoTable.bookAbbrToBookInfo(this.mBookNumber, this.mBookAbbr, bWithUserFeedback, parseDescr);
+		if (null===bookInfo)
+			return null;
+	
+		this.mBookInfo=bookInfo;
+
+		// 1. Joh 2 und 3, Jud 1 ...
+		if (bookInfo.hasOnlyOneChapter())
+		{
+			if (this.mChapterNumber!=0 && BibleVerseReference.NOT_INITALIZED()==this.mVerseNumber)
+			{
+				this.mVerseNumber=this.mChapterNumber;
+				this.mChapterNumber=bookInfo.LastChapter;
+				this._createFinal_KB_Format();
+				return bookInfo;
+			}
+			/*else if (BibleVerseReference.NOT_INITALIZED()==this.mChapterNumber)
+			{
+				this._createFinal_KB_Format();
+				return bookInfo;
+			}*/
+		}
+		var cn=this.mChapterNumber;
+		if (BibleVerseReference.NOT_INITALIZED()==cn)
+			cn=1;
+		if (cn<bookInfo.FirstChapter)
+			cn=bookInfo.FirstChapter;
+		if (cn>bookInfo.LastChapter)
+			cn=bookInfo.LastChapter;
+			
+		this.mChapterNumber=cn;
+		
+		this._createFinal_KB_Format();
+		return bookInfo;
+	}
+	_createFinal_KB_Format()
+	{
+		if (true===this.mbKbFormat_incomplete)
+		{
+			this.mbKbFormat_incomplete=false;
+			this.mKbFormat=this._getBkCnVn_in_KB_Format(this.mKbFormat);
+		}
+	}
+	_getBkCnVn_in_KB_Format(kb_format_end)
+	{
+		if (undefined==kb_format_end)
+			kb_format_end='';
+		const vnInit=BibleVerseReference.NOT_INITALIZED()!=this.mVerseNumber;
+		const bIsWordRefFootnote=kb_format_end.startsWith(' Fn|fn|'); // vgl. function _parseFn
+		const bWithVn=(!bIsWordRefFootnote && vnInit);
+		var str;
+		if (this.hideChapterNumber())
+		{
+			if (bWithVn)
+				str='|bk| |vn|';
+			else
+				str='|bk|';
+		}
+		else
+		{
+			if (bWithVn)
+				str='|bk| |cn|,|vn|';
+			else
+				str='|bk| |cn|';
+		}
+		return str+kb_format_end;
+	}
+	resolvedCn() {
+		if (this.mBookInfo.hasOnlyOneChapter() && BibleVerseReference.NOT_INITALIZED()==this.mChapterNumber)
+			return 1;
+		return this.mChapterNumber;
+	}
+	checkVerseRef(firstVerseNumber, lastVerseNumber)
+	{
+		if (BibleVerseReference.NOT_INITALIZED()==this.mVerseNumber)
+			return;
+		if (this.mVerseNumber<firstVerseNumber)
+			this.mVerseNumber=firstVerseNumber;
+		if (this.mVerseNumber>lastVerseNumber)
+			this.mVerseNumber=lastVerseNumber;
+	}
+	reassignBookAbbr() // force a valid book abbr ...
+	{
+		var settings={ withSpace:false, bookNameType:globalData.defaultBookNameType() };
+		
+		var bookAbbr=this.displayBookAbbreviation(settings);
+		var i=0;
+		if (Character_isDigit(bookAbbr[0]))
+			i=this._parseBookNumber(bookAbbr, i);
+		else
+			this.mBookNumber=undefined;
+		var resObj=this.__parseBookAbbr(bookAbbr, i);
+		this.mBookAbbr=resObj.bookAbbr;
+	}
+	neighbourChapter(dir)
+	{
+		var bookInfo=this.mBookInfo;
+		
+		var newRef=new BiblePassageReference(this.mBookInfoTable);
+		newRef._initFromBookInfo(bookInfo);
+		// newRef.mChapterNumber=this.resolvedCn()+dir;
+		
+		// if ((dir>0 && newRef.mChapterNumber>bookInfo.LastChapter) || (dir<0 && newRef.mChapterNumber<bookInfo.FirstChapter))
+		var cn=this.resolvedCn()+dir;
+		if (false==newRef._searchLoadableChapter(cn, dir))
+		{
+			bookInfo=this.mBookInfoTable.neighbourBookInfo(bookInfo, dir);
+			if (null===bookInfo)
+				return null;
+			cn=dir>0?bookInfo.FirstChapter:bookInfo.LastChapter;
+			
+			newRef._initFromBookInfo(bookInfo);
+			newRef._searchLoadableChapter(cn, dir);
+		}
+		// Hint: mChapterNumber is now always set ...
+		// if (bookInfo.hasOnlyOneChapter() && 1==newRef.mChapterNumber)
+		//	newRef.mChapterNumber=BibleVerseReference.NOT_INITALIZED();
+		return newRef;
+	}
+	_searchLoadableChapter(cn, dir)
+	{
+		const bookInfo=this.mBookInfo;
+		while ((dir>0 && cn<=bookInfo.LastChapter) || (dir<0 && cn>=bookInfo.FirstChapter))
+		{
+			if (bookInfo.isLoadableChapter(cn))
+			{
+				this.mChapterNumber=cn;
+				return true;
+			}
+			cn=cn+dir;
+		}
+		return false;
+	}
+	nextChapter() { return this.neighbourChapter(1); }
+	previousChapter()  { return this.neighbourChapter(-1); }
+}
+const BookNameType = {
+	eAbbrLoccum:0,
+	eCaptionLoccumShort:1,
+	eUserAbbr:2
+};
+
+
+
+
+
+
+
+
+
+class BookInfo
+{
+	constructor(xmlBookInfo)
+	{
+		if (undefined==xmlBookInfo)
+			return;
+		/*/ deprecated ... attributes are now the current implementation ...
+		for (let xmlElem of xmlBookInfo.children)
+		{
+			var tagName=xmlElem.tagName
+			this[tagName]=xmlElem.textContent;
+		}*/
+		// attributes are used now ... don't delete ...
+		for (let xmlAttr of xmlBookInfo.attributes)
+		{
+			var name=xmlAttr.name
+			this[name]=xmlAttr.value;
+		}
+		this.BookId=parseInt(this.BookId);
+
+		if (undefined!=this.IsBookLoadable)
+			this.IsBookLoadable = "true"==this.IsBookLoadable;
+		else
+		{
+			// deprecated ...
+			this.IsBookLoadable=xmlBookInfo.hasAttribute('IsBookAvailable')?"true"==xmlBookInfo.getAttribute('IsBookAvailable'):true;
+		}
+		
+		if (undefined!=this.IsBookTranslated)
+			this.IsBookTranslated = "true"==this.IsBookTranslated;
+
+		if (Character_isDigit(this.AbbrLoccum[0]))
+		{
+			this.mBookNumber=parseInt(this.AbbrLoccum[0]);
+			this.mBookAbbrWithoutNumber=this.AbbrLoccum.substring(1, this.AbbrLoccum.length);
+			this.CaptionLoccumShortWithoutNumber=this.CaptionLoccumShort.substring(3, this.CaptionLoccumShort.length);
+		}
+		else
+		{
+			this.mBookNumber=undefined;
+			this.mBookAbbrWithoutNumber=this.AbbrLoccum;
+			this.CaptionLoccumShortWithoutNumber=this.CaptionLoccumShort;
+		}
+		
+		if (undefined!=this.FirstChapter)
+		{
+			// first and last chapter should come together ...
+			this.FirstChapter=parseInt(this.FirstChapter);
+			this.LastChapter=parseInt(this.LastChapter);
+		}
+		if (undefined!=this.LoadableChapters)
+		{
+			var arr=this.LoadableChapters.split(' ');
+			const set=new Set();
+			for (let i=0; i<arr.length; i++)
+			{
+				const cn=parseInt(arr[i], 10);
+				set.add(cn);
+			}
+			this.LoadableChapters=set;
+		}
+		
+		if (undefined!=this.IsMultiLanguageBook)
+			this.IsMultiLanguageBook=(this.IsMultiLanguageBook==="true");
+	}
+	clone() 
+	{
+		const clone=Object_clone(this);
+		return clone;
+	}
+	initFromJson(jsonBookInfo)
+	{
+		for (let key of Object.keys(jsonBookInfo))
+			this[key]=jsonBookInfo[key];
+		this.BookId=BookInfo.sBookIds[this.AbbrLoccum];
+		if (undefined==this.CaptionLoccumShort)
+			this.CaptionLoccumShort=BookInfo.sCaptionLoccumShort[this.BookId];
+	}
+	hasOnlyOneChapter()
+	{
+		return (1==this.LastChapter); // this.FirstChapter can be also 0 (Vorwort, Preamble)
+	}
+	*chapterIter() {
+		if (undefined===this.LoadableChapters)
+		{
+			 for (let cn=this.FirstChapter; cn<=this.LastChapter; cn++)
+				 yield cn;
+		}
+		else
+		{
+			for (let cn of this.LoadableChapters.values())
+				yield cn;
+		}
+	}
+	isLoadableChapter(cn) { 
+		if (undefined===this.LoadableChapters)
+			return this.FirstChapter<=cn && cn<=this.LastChapter;
+		return this.LoadableChapters.has(cn);
+	}
+	check(cn) { return this.isLoadableChapter(cn); }
+	passage(cn) {
+		return this.AbbrLoccum+cn;
+	}
+	captionLoccumFooter()
+	{
+		if ("Psalm"===this.CaptionLoccumShort)
+			return "Psalmen";
+		return this.CaptionLoccumShort;
+	}
+}
+BookInfo.sBookIds={"Gen":10,"Ex":20,"Lev":30,"Num":40,"Dtn":50,"Jos":60,"Ri":70,"Rut":80,"1Sam":90,"2Sam":100,"1Kön":110,"2Kön":120,"1Chr":130,"2Chr":140,"Esra":150,"Neh":160,"Tob":170,"Jdt":180,"Est":190,"1Makk":462,"2Makk":464,"Ijob":220,"Ps":230,"Spr":240,"Koh":250,"Hld":260,"Weish":270,"Sir":280,"Jes":290,"Jer":300,"Klgl":310,"Bar":320,"Ez":330,"Dan":340,"Hos":350,"Joel":360,"Am":370,"Obd":380,"Jona":390,"Mi":400,"Nah":410,"Hab":420,"Zef":430,"Hag":440,"Sach":450,"Mal":460,"Mt":470,"Mk":480,"Lk":490,"Joh":500,"Apg":510,"Röm":520,"1Kor":530,"2Kor":540,"Gal":550,"Eph":560,"Phil":570,"Kol":580,"1Thess":590,"2Thess":600,"1Tim":610,"2Tim":620,"Tit":630,"Phlm":640,"Hebr":650,"Jak":660,"1Petr":670,"2Petr":680,"1Joh":690,"2Joh":700,"3Joh":710,"Jud":720,"Offb":730};
+BookInfo.sCaptionLoccumShort={"10":"Genesis","20":"Exodus","30":"Levitikus","40":"Numeri","50":"Deuteronomium","60":"Josua","70":"Richter","80":"Rut","90":"1. Samuel",
+"100":"2. Samuel","110":"1. Könige","120":"2. Könige","130":"1. Chronik","140":"2. Chronik","150":"Esra","160":"Nehemia","170":"Tobit","180":"Judit","190":"Ester","220":"Ijob","230":"Psalm","240":"Sprichwörter","250":"Kohelet","260":"Hohelied","270":"Weisheit","280":"Jesus Sirach","290":"Jesaja","300":"Jeremia","310":"Klagelieder","320":"Baruch","330":"Ezechiel","340":"Daniel","350":"Hosea","360":"Joel","370":"Amos","380":"Obadja","390":"Jona","400":"Micha","410":"Nahum","420":"Habakuk","430":"Zefania","440":"Haggai","450":"Sacharja","460":"Maleachi","462":"1. Makkabäer","464":"2. Makkabäer","470":"Matthäus","480":"Markus","490":"Lukas","500":"Johannes","510":"Apostelgeschichte","520":"Römer",
+"530":"1. Korinther","540":"2. Korinther","550":"Galater","560":"Epheser","570":"Philipper","580":"Kolosser","590":"1. Thessalonicher","600":"2. Thessalonicher","610":"1. Timotheus","620":"2. Timotheus","630":"Titus","640":"Philemon","650":"Hebräer","660":"Jakobus","670":"1. Petrus","680":"2. Petrus","690":"1. Johannes","700":"2. Johannes","710":"3. Johannes","720":"Judas","730":"Offenbarung"};
+
+const kbVersif_BooksWithVaribleChapters=[360, 460]; // ["Joel", "Mal"];
+
+class BookInfoTable // table of all bible books ...
+{
+	constructor()
+	{
+		this.mAbbr2Id={};
+		this.mId2BookInfo={};
+		this.mIsLongBookName={};
+		// this.mIndexToDisplayAbbr=[];
+		this.mAbbr2DisplayAbbr={};
+	}
+	__copyFrom(source)
+	{
+		Object.assign(this, source);
+		// BookInfos nur für Joel und Maleachi clonen, da hier je nach Versifikation unterschiedliche Anzahl von Kapiteln.
+		for (let bookId of kbVersif_BooksWithVaribleChapters)
+		{
+			const bookInfo=source.mId2BookInfo[bookId];
+			const biClone=bookInfo.clone();
+			this.mId2BookInfo[bookId]=biClone;
+		}
+	}
+	clone()
+	{
+		const clone = Object.create(Object.getPrototypeOf(this));
+		clone.__copyFrom(this);
+		return clone;
+	}
+	read(xmlDoc)
+	{
+		var xmlBookInfoTable=xmlDoc.querySelector("BOOKINFOTABLE");
+		
+		var nLoadableBooks=0;
+		for (let xmlBookInfo of xmlBookInfoTable.children)
+		{
+			var tagName=xmlBookInfo.tagName;
+			if (undefined===tagName)
+				continue;
+			var bookInfo=new BookInfo(xmlBookInfo);
+			if (bookInfo.IsBookLoadable)
+				nLoadableBooks++;
+			var abbrArray=bookInfo.AbbrList.split(",");
+			this._register(abbrArray, bookInfo)
+		}
+		this.mNumLoadableBooks=nLoadableBooks;
+	}
+	_register(abbrArray, bookInfo)
+	{
+		abbrArray.push(bookInfo.CaptionLoccumShort.replace(".","").replace(" ",""));
+		var newAbbr;
+		// var indexToAbbrName=new Array(abbrArray.length);
+		for (let abbr of abbrArray)
+		{
+			newAbbr="B_"+abbr.toUpperCase();
+			this.mAbbr2Id[newAbbr]=bookInfo.BookId;	
+			this.mAbbr2DisplayAbbr[newAbbr]=abbr;
+		}
+		this.mIsLongBookName[newAbbr]=true; // CaptionLoccumShort is a long book name 
+		
+		this.mId2BookInfo[bookInfo.BookId]=bookInfo;
+	}
+	initFromJson(jsonBookInfos){
+		for (let jsonBookInfo of jsonBookInfos)
+		{
+			const bookInfo=new BookInfo();
+			bookInfo.initFromJson(jsonBookInfo);
+			
+			this._register([bookInfo.AbbrLoccum], bookInfo);
+		}
+	}
+	_isLongBookName(fullBookAbbr)
+	{
+		return true===this.mIsLongBookName[fullBookAbbr];
+	}
+	fullBookAbbrToId(fullBookAbbr)
+	{
+		var B_fullBookAbbr="B_"+fullBookAbbr.toUpperCase();
+		var result=this.mAbbr2Id[B_fullBookAbbr];
+		return result;
+	}
+	bookAbbrToId(bookNumber, bookAbbr, bWithUserFeedback, parseDescr)
+	{
+		var nCharsNotParsed=0; // chars which cannot be parsed by BiblePassageRef
+		if (undefined==parseDescr)
+			parseDescr={};
+		else
+			nCharsNotParsed=parseDescr.nCharsNotParsed;
+		
+		var nChars=5;
+		if (undefined==bookNumber)
+		{
+			bookNumber="";
+			nChars=4;
+		}
+		const fullBookAbbr=bookNumber+bookAbbr.toUpperCase();
+		var B_fullBookAbbr="B_"+fullBookAbbr;
+		var result=this.mAbbr2Id[B_fullBookAbbr];
+		if (undefined!=result)
+		{
+			if (bWithUserFeedback)
+				globalData.setDisplayLongBookName(this._isLongBookName(B_fullBookAbbr));
+			return result;
+		}
+		
+		if (bookAbbr.length+nCharsNotParsed<=3)
+		{
+			// try to find any direct match of abbr
+			for (let i=B_fullBookAbbr.length-1; i>=nChars; i--)
+			{
+				result=this.mAbbr2Id[B_fullBookAbbr.substring(0, i)];
+				if (undefined!=result)
+				{
+					if (bWithUserFeedback)
+						globalData.setDisplayLongBookName(true); // on wrong input show long  book name ...
+					return result;
+				}
+			}
+			
+			// check if there is any registered book abbr, which starts with the same characters as the input book abbr
+			var abbrKeys=Object.keys(this.mAbbr2Id);
+			var len=abbrKeys.length;
+			for (let i=B_fullBookAbbr.length; i>=nChars; i--)
+			{
+				var newAbbr=B_fullBookAbbr.substring(0, i);
+				for (let j=0; j<len; j++)
+				{
+					var abbr=abbrKeys[j];
+					if (abbr.startsWith(newAbbr))
+					{
+						var bookId=Object.values(this.mAbbr2Id)[j];
+						if (bWithUserFeedback)
+							globalData.setDisplayLongBookName(true); // on wrong input show long  book name ...
+						return bookId;
+					}
+				}
+			}
+			return undefined;
+		}
+		
+		// nach dem levenshtein-Algorithmus ... 
+		// Anzahl der Operationen feststellen, damit ein String in einen anderen überführt werden kann.
+		var abbrKeys=Object.keys(this.mAbbr2Id);
+		var idValues=Object.values(this.mAbbr2Id);
+		var lenAbbrs=abbrKeys.length;
+		var ratedPassages=new Array(lenAbbrs);
+		for (let j=0; j<lenAbbrs; j++)
+		{
+			var abbr=abbrKeys[j];
+			abbr=abbr.substring(2, abbr.length);
+			var lvs=abbr.levenstein(fullBookAbbr);
+			var rate_of_mistakes=lvs/(abbr.length);
+			
+			ratedPassages[j]={index:j, rated:rate_of_mistakes, bookId:idValues[j]};
+		}
+		ratedPassages.sort(function(a,b) { return a.rated-b.rated; });
+		parseDescr.ratedPassages=ratedPassages;
+		
+		if (ratedPassages[0].rated<0.3 && nCharsNotParsed<3)
+		{
+			var bookId=ratedPassages[0].bookId;
+			if (bWithUserFeedback)
+				globalData.setDisplayLongBookName(true); // on wrong input show long  book name ...
+			return bookId;
+		}
+		
+		return undefined; // undefined ...
+	}
+	/*
+	updateReferenceFromAbbrIndex(ref, index)
+	{
+		var displayAbbrVals=Object.values(this.mAbbr2DisplayAbbr);
+		const displayAbbr=displayAbbrVals[index];
+		// const displayAbbr=this.mIndexToDisplayAbbr[index];
+		ref.mBookAbbr=displayAbbr;
+	}*/
+	bookAbbrToBookInfo(bookNumber, bookAbbr, bWithUserFeedback, parseDescr)
+	{
+		var bookId=this.bookAbbrToId(bookNumber, bookAbbr, bWithUserFeedback, parseDescr)
+		if (undefined==bookId)
+			return null;
+		return this.mId2BookInfo[bookId];
+	}
+	idToFileName(bookId)
+	{
+		var bookInfo=this.mId2BookInfo[bookId];
+		if (undefined===bookInfo)
+			return null;
+		return bookInfo.FileName;
+	}
+	nativeBookInfo(bookId) {
+		return this.mId2BookInfo[bookId];
+	}
+	neighbourBookInfo(bookInfo, dir, bCheckIfBookAvailable)
+	{
+		if (undefined==bCheckIfBookAvailable)
+			bCheckIfBookAvailable=true;
+		var values=Object.values(this.mId2BookInfo);
+		var index=values.indexOf(bookInfo);
+		do
+		{
+			index=index+dir;
+			if (dir>0)
+			{
+				if (index>=values.length)
+					index=0;
+			}
+			else 
+			{
+				if (index<0)
+					index=values.length-1;
+			}
+			bookInfo=values[index];
+		}
+		while (bCheckIfBookAvailable && false==bookInfo.IsBookLoadable)
+		return bookInfo;
+	}
+	bookInfo_ofPreviousBook(bookInfo) { return this.neighbourBookInfo(bookInfo, -1); }
+	allBookInfos() { return Object.values(this.mId2BookInfo); }
+	AT() { return this.section("AT"); }
+	NT() { return this.section("NT"); }
+	section(section)
+	{
+		const arr=BookInfoTable.sSections[section];
+		var firstBookInfo=this.mId2BookInfo[arr[0]];
+		var lastBookInfo=this.mId2BookInfo[arr[1]];
+		if ("AT"==section)
+			lastBookInfo=this.neighbourBookInfo(lastBookInfo, -1, false);
+		var bookInfo=firstBookInfo;
+		if (undefined==bookInfo)
+			return null;
+		var bookInfos=[bookInfo];
+		
+		var values=Object.values(this.mId2BookInfo);
+		var index=values.indexOf(bookInfo);
+		for (let i=index+1; i<values.length && lastBookInfo!=bookInfo; i++)
+		{
+			bookInfo=values[i];
+			bookInfos.push(bookInfo);
+		}
+		return bookInfos;
+	}
+	sectionExists(section)
+	{
+		const arr=BookInfoTable.sSections[section];
+		var firstBookInfo=this.mId2BookInfo[arr[0]];
+		if (undefined==firstBookInfo.IsBookTranslated)
+			return true;
+		return firstBookInfo.IsBookTranslated;
+	}
+	isValidChapter(bookInfo, cn)
+	{
+		bookInfo=this.nativeBookInfo(bookInfo.BookId);
+		if (null==bookInfo) // book does not exist in this bible (e. g. Register-Book) ...
+			return false; 
+		if (undefined===bookInfo.FirstChapter)
+			return false;
+		return (bookInfo.FirstChapter<=cn && cn<=bookInfo.LastChapter);
+	}
+	
+	_changeVersificationTo(versificationTable)
+	{
+		for (let bookId of kbVersif_BooksWithVaribleChapters)
+			this.__setLastChapterOfBook(versificationTable, bookId);
+	}
+	__setLastChapterOfBook(versificationTable, bookId)
+	{
+		var bookInfo=this.mId2BookInfo[bookId];
+		var chapterList=undefined;
+		if (undefined!=versificationTable)
+			chapterList=versificationTable._getChapterListToTranslate(bookInfo);
+		if (undefined==chapterList)
+		{
+			// restore original last chapter ... (when we display the bible data in real mode ...)
+			if (undefined!=bookInfo.OriginalLastChapter)
+				bookInfo.LastChapter=bookInfo.OriginalLastChapter;
+			return;
+		}
+		// set LastChapter, when we display the bible data in virtual mode ...
+		if (undefined==bookInfo.OriginalLastChapter)
+			bookInfo.OriginalLastChapter=bookInfo.LastChapter;
+		const lastChapterString=chapterList[chapterList.length-1];
+		bookInfo.LastChapter=parseInt(lastChapterString);
+	}	
+}
+BookInfoTable.sSections={ AT:[10, 470], NT:[470, 730], Appendix:[1000, 1000] };
+
+class PageReference
+{
+	constructor(pageTable, curVolume)
+	{
+		this.mPageTable=pageTable;
+		this.mVolumeLabel=curVolume;
+	}
+	static parseVolumeLabel(txt)
+	{
+		const volumeLabels=PageReference.sVolumeLabels;
+		for (let k=volumeLabels.length-1; k>=0; k--)
+		{
+			const volumeLabel=volumeLabels[k];
+			if (!txt.startsWith(volumeLabel))
+				continue;
+			return volumeLabel;
+		}
+		return null;
+	}	
+	parse(txt)
+	{
+		txt=txt.trim();
+		if (txt.kbAreAllDigits())
+		{
+			// this.mVolumeLabel='I';
+			this.mPage=parseInt(txt, 10);
+			return true;
+		}
+		
+		var volume=PageReference.parseVolumeLabel(txt);
+		if (null===volume)
+		{
+			this.mVolumeLabel=undefined;
+			return false;
+		}
+		this.mVolumeLabel=volume;
+		var rtxt=txt.substr(volume.length, txt.length);
+		rtxt=rtxt.trim();
+		if (rtxt.startsWith("-"))
+			rtxt=rtxt.substr(1, rtxt.length).trim();
+		const bIsPrePage=(rtxt.startsWith(PageReference.sPrePages));
+		if (bIsPrePage)
+		{
+			rtxt=rtxt.substr(1, rtxt.length).trim();
+			if (rtxt.startsWith("-"))
+				rtxt=rtxt.substr(1, rtxt.length).trim();
+		}
+		if (rtxt.kbAreAllDigits())
+		{
+			this.mPage=parseInt(rtxt, 10);
+			if (bIsPrePage)
+			{
+				const volumeObj=this.mPageTable._volumeObj(this.mVolumeLabel);
+				this.mPage=(this.mPage-1)+volumeObj.FirstPage;
+			}
+			return true;
+		}
+		this.mVolumeLabel=undefined;
+		/*if (txt.length<2)
+			return false;
+		var ch=text.charAt(1);*/
+		return false;
+	}
+	init(volumeLabel, page)
+	{
+		this.mVolumeLabel=volumeLabel;
+		this.mPage=page;
+	}
+	displayPage()
+	{
+		const volumeObj=this.mPageTable._volumeObj(this.mVolumeLabel);
+		if (this.mPage<1)
+		{
+			var offset=this.mPage-volumeObj.FirstPage+1;
+			return PageReference.sPrePages+offset;
+		}
+		return this.mPage;
+	}
+	originalPage() { 
+		const type=this.mPageTable.originalPageType();
+		return this.mPageTable._pageAsIntOrStringForOldBooks(this.mPage, type);
+	}
+	link() { return this.mPageTable.makeExternalLink(this); }
+	volumeObj() { return this.mPageTable._volumeObj(this.mVolumeLabel); }
+	resolveReference()
+	{
+		const volumeObj=this.mPageTable._volumeObj(this.mVolumeLabel);
+		var page=this.mPage;
+		if (page<volumeObj.FirstPage)
+			page=volumeObj.FirstPage;
+		if (page>volumeObj.LastPage)
+			page=volumeObj.LastPage;
+		this.mPage=page;
+	}
+}
+PageReference.sPrePages='A';
+PageReference.sVolumeLabels=[ 'I', 'II', 'III', 'IV', 'V', 'VI' ];
+
+
+class Page2PassageTable
+{
+	init(json)
+	{
+		// const tStart=performance.now();
+		this.mJson=json;
+		const volumes=Object.values(json.Volumes);
+		const bookAbbr2FirstPage={};
+		const bookAbbr2VolumeObj={};
+		const bookInfos=[];
+		for (let volumeObj of volumes)
+		{
+			if (undefined==volumeObj.page2ChapterNumber)
+				continue;
+			const page2ChapterNumberStr=volumeObj.page2ChapterNumber;
+			const page2ChapterNumberArr=this._expandPage2ChapterNumber(page2ChapterNumberStr);
+			volumeObj.page2ChapterNumberArr=page2ChapterNumberArr;
+			
+			const page2Book=volumeObj.page2Book;
+			/*
+			for (let page of Object.keys(page2Book))
+			{
+				const bookAbbr=page2Book[page];
+				bookAbbr2FirstPage[bookAbbr]=page;
+				bookAbbr2VolumeObj[bookAbbr]=volumeObj;
+			}*/
+			for (let page of Object.keys(page2Book))
+			{
+				const bookInfo=page2Book[page];
+				const type=typeof bookInfo;
+				var bookAbbr;
+				if ('object'===type)
+				{
+					bookAbbr=bookInfo.AbbrLoccum;
+					bookInfos.push(bookInfo);
+				}
+				else
+					bookAbbr=bookInfo;
+				bookAbbr2FirstPage[bookAbbr]=parseInt(page, 10);
+				bookAbbr2VolumeObj[bookAbbr]=volumeObj;
+			}
+		}
+		this.mBookAbbr2FirstPage=bookAbbr2FirstPage;
+		this.mBookAbbr2VolumeObj=bookAbbr2VolumeObj;
+		this.mBookInfos=bookInfos;
+		// const tEnd=performance.now();
+		// console.log('Dauer: ' + (tEnd - tStart) + ' ms.');
+
+		/*/ test code ...
+		this.mBookInfoTable=new BookInfoTable();
+		this.mBookInfoTable.initFromJson(bookInfos);
+		
+		const bCD=new BibleConfigData_forPageTable('ALL.1839', this.mBookInfoTable);
+		const bibleDocLightPT=new BibleDocLight_forPageTable(bCD, this);
+		const bibleDocPT=new BibleDocument(bibleDocLightPT);
+		const bibleBooksPT=bibleDocPT.bibleBooks();
+		
+		
+		for (let bibleBookPT of bibleBooksPT)
+		{
+			const bibleChaptersPT=bibleBookPT.bibleChapters();
+			for (let bibleChapterPT of bibleChaptersPT)
+			{
+				const pageObj=bibleChapterPT.firstPage();
+				const pageNo=pageObj.originalPage();
+				const href=pageObj.link();
+				var test=5;
+			}
+		}*/
+	}
+	linkType() { 
+		const type=this.mJson.LinkType;
+		if (undefined==type) 
+			return this.mJson.PageLinkType; // old file format ...
+		return type; 
+	}
+	originalPageType() { 
+		const type=this.mJson.OriginalPageType;
+		if (undefined==type)
+			return this.linkType(); // old file format ...
+		return type;
+	}
+	allBookInfos() { return this.mBookInfos; }
+	_expandPage2ChapterNumber(page2ChapterNumberStr)
+	{
+		return page2ChapterNumberStr.split(",");
+	}
+	_pageAsIntOrStringForOldBooks(page, type) { 
+		switch (type)
+		{
+		case "eOriginalPage":
+		case "eDigitalPageKey":
+			return page;
+		case "eOldBooksPageKey":
+			const rest=page % 2;
+			if (0==rest)
+				return page/2+'r';
+			else
+				return (page-rest)/2+'v';
+		default:
+			return '';
+		}
+	}
+	makeExternalLink(pageRef)
+	{
+		const originalPage=pageRef.mPage;
+		const volumeObj=this._volumeObj(pageRef.mVolumeLabel);
+		if (null==volumeObj)
+			return null;
+		const table=volumeObj.Original2DigitalPage.table;
+		var cmpOriginalPage=0, cmpDigitalPage=0;
+		for (let i=table.length-2; i>=0; i=i-2)
+		{
+			cmpOriginalPage=table[i];
+			cmpDigitalPage=table[i+1];
+			if (originalPage>=cmpOriginalPage)
+				return this._makeExternalLink(volumeObj, originalPage, cmpOriginalPage, cmpDigitalPage);
+		}
+		return this._makeExternalLink(volumeObj, originalPage, cmpOriginalPage, cmpDigitalPage);
+	}
+	_makeExternalLink(volumeObj, originalPage, cmpOriginalPage, cmpDigitalPage)
+	{
+		var originalPage2digitalPage=cmpDigitalPage-cmpOriginalPage;
+		var digitalPage=originalPage+originalPage2digitalPage;
+		
+		const linkLeftPart=volumeObj.Original2DigitalPage.linkLeftPart;
+		const linkRightPart=volumeObj.Original2DigitalPage.linkRightPart;
+		const linkType=this.linkType();
+		return linkLeftPart+this._pageAsIntOrStringForOldBooks(digitalPage, linkType)+linkRightPart;
+	}
+	firstPage(bookAbbr, chapterNumber)
+	{
+		const firstPageOfBook=this.mBookAbbr2FirstPage[bookAbbr];
+		if (null==firstPageOfBook)
+			return null;
+		const volumeObj=this.mBookAbbr2VolumeObj[bookAbbr];
+		var iPage=firstPageOfBook;
+		while (true)
+		{
+			const cn=volumeObj.page2ChapterNumberArr[iPage];
+			if (null!=cn)
+			{
+				if (cn>=chapterNumber)
+				{
+					const pageRef=new PageReference(this);
+					pageRef.init(volumeObj.label, iPage);
+					return pageRef;
+				}
+			}
+			iPage++;
+			if (iPage>volumeObj.LastPage)
+				return null;
+		}
+	}
+	passage(volumeLabel, page)
+	{
+		const volumeObj=this._volumeObj(volumeLabel);
+		if (null==volumeObj)
+			return null;
+		const bookAbbr=this._bookAbbr(volumeObj, page);
+		if (null==bookAbbr)
+			return null;
+		var iPage=page;
+		if (undefined==volumeObj.page2ChapterNumberArr[iPage])
+			return null;
+		while (""==volumeObj.page2ChapterNumberArr[iPage])
+		{
+			iPage--;
+			if (iPage<0)
+				return null;
+		}
+		const pass=bookAbbr+volumeObj.page2ChapterNumberArr[iPage];
+		return pass;
+	}
+	_volumeObj(volumeLabel)
+	{
+		const volumes=Object.values(this.mJson.Volumes);
+		for (let volumeObj of volumes)
+		{
+			if (volumeObj.label==volumeLabel)
+				return volumeObj;
+		}
+		return null;
+	}
+	_bookAbbr(volumeObj, page)
+	{
+		const page2BookTable=volumeObj.page2Book;
+		var lastPageNum=null, lastBookAbbr=null;
+		for (let pageKey in page2BookTable)
+		{
+			const pageNum=parseInt(pageKey, 10);
+			const bookAbbr=page2BookTable[pageKey];
+			if (null!=lastPageNum)
+			{
+				if (lastPageNum<=page && page<pageNum)
+					return lastBookAbbr;
+			}
+			lastPageNum=pageNum;
+			lastBookAbbr=bookAbbr;
+		}
+		return null;
+	}
+}
+
+class BibleIdObj
+{
+	constructor(bibleId)
+	{
+		this.setBibleId(bibleId);
+	}
+	clone() { return Object_clone(this); }
+	setBibleId(bibleId)
+	{
+		this.mId=bibleId;
+		const strs=bibleId.split(".");
+		this.mTrunkId=strs[0];
+		if (1==strs.length)
+			this.mLanguageAbbr="";
+		else
+			this.mLanguageAbbr=strs[1];
+	}
+	setLanguageAbbr(langAbbr)
+	{
+		if ("multi"==langAbbr)
+			langAbbr="";
+		this.mLanguageAbbr=langAbbr;
+		if (0==langAbbr.length)
+			this.mId=this.mTrunkId;
+		else
+			this.mId=this.mTrunkId+"."+langAbbr;
+	}
+	hasLanguageAbbr()
+	{
+		return this.mLanguageAbbr.length>0;
+	}
+	getBibleConfigData()
+	{
+		return globalData.mBibles.get(this.mId);
+	}
+	
+	getGuiData_ofTrunk() { return globalData.mBibleGuiData.getGuiData_ofTrunk(this.mTrunkId); }
+	getGuiData_ofBranch() { return globalData.mBibleGuiData.getGuiData_ofBranch(this); }
+	getGuiDataArr_ofBranches() { return globalData.mBibleGuiData.getGuiDataArr_ofBranches(this.mTrunkId); }
+	isMultiBranchBible() { return globalData.mBibleGuiData.isMultiBranchBible(this.mTrunkId); }
+	isMultiLanguageBible() { return globalData.mBibleGuiData.isMultiLanguageBible(this.mTrunkId); }
+	GUI_enableLanguageChoice(bookId)
+	{
+		if ("ESS"!=this.mTrunkId)
+			return this.isMultiBranchBible();
+		
+		// only for ESS ...
+		// only less books are multi language until now ...
+		if (undefined===bookId)
+			return false;
+		// OLD: for search (argument is zero) activate choice ...
+		// NEW: ESS is very complicated ... In NT the normal bible text is the Vulgata. In AT the normal bible text is the Septuaginta.
+		// Therefore don't activate any language selection ...
+		if (null===bookId)
+		//	OLD: return true;
+			return false;
+		const bibleConfigData=this.getBibleConfigData();
+		const bookInfoTable=bibleConfigData.mBookInfoTable;
+		const bookInfo=bookInfoTable.mId2BookInfo[bookId];
+		if (undefined===bookInfo.IsMultiLanguageBook)
+			return false;
+		return bookInfo.IsMultiLanguageBook;
+	}
+	
+	saveLanguageAbbrInCookie()
+	{
+		storageSetItem("LastBibleID."+this.mTrunkId, this.mLanguageAbbr);			
+	}
+	restoreLanguageAbbrFromCookie()
+	{
+		var lastLangAbbr=storageGetItem("LastBibleID."+this.mTrunkId, "String");
+		if (null==lastLangAbbr)
+		{
+			const trunk=this.getGuiData_ofTrunk();
+			if (null==trunk)
+				return false;
+			lastLangAbbr=trunk.defaultBranchAbbr();
+		}
+		this.setLanguageAbbr(lastLangAbbr);
+		return true;
+	}	
+}
+
+
+class BibleDocImp
+{
+}
+
+class BibleDocLight_forPageTable extends BibleDocImp
+{
+	constructor(bibleConfigData, pageTable)
+	{
+		super();
+		this.mBibleConfigData=bibleConfigData;
+		this.mBookInfoTable=bibleConfigData.mBookInfoTable;
+		this.mPageTable=pageTable;
+	}
+	bibleConfigData() { return this.mBibleConfigData; }
+	bibleId() { return this.mBibleConfigData.bibleId(); }
+	pageTable() { return this.mPageTable; }
+	async getBookInfoTable() { 
+		return this.mBibleConfigData._getBookInfoTable();
+	}
+}
+
+class BibleConfigData_forPageTable
+{
+	constructor(bibleId, bookInfoTable)
+	{
+		this.mBibleId=bibleId;
+		this.mBookInfoTable=bookInfoTable;
+	}
+	bibleId() { return mBibleId; }
+}
+
+class PrefetchManager
+{
+	async *_iterImplementation(prefetchPromises) 
+	{
+		if (this.isEmpty())
+			return;
+		if (undefined==prefetchPromises)
+			prefetchPromises=[];
+		var nPrefetchMax=10;
+		while (true)
+		{
+			while (prefetchPromises.length<nPrefetchMax)
+			{
+				const promObj=this._nextChapterPromise();
+				const bEndReached=this._done();
+				promObj.bEndReached=bEndReached;
+				prefetchPromises.push(promObj);
+				if (bEndReached && false==this.mbPrefetchBeyondRange)
+					nPrefetchMax=0;
+			}
+			const promObj=prefetchPromises.shift();
+			const success=await this._yield(promObj);
+			if (success)
+				yield promObj.chapterObj;
+			if (promObj.bEndReached)
+				break;
+		}
+	}
+	static _isEqual(ref1, ref2) { return ref1.mBookInfo==ref2.mBookInfo && ref1.resolvedCn()==ref2.resolvedCn(); }
+}
+
+/*
+class UserErrorHandlerBase
+{
+	static makeParseDescr(biblePassageStr, parseResult)
+	{
+		// analyize parse result and progress ...
+		var parseDescr={ nCharsParsed:parseResult, nCharsNotParsed:0 };		
+		if (BibleVerseReference.isParseError(parseResult))
+		{
+			parseDescr.nCharsParsed=ref.parsePosOfError(parseResult);
+		}
+		if (parseDescr.nCharsParsed<biblePassageStr.length)
+		{
+			var wordParser=new WordParser();
+			const remainStr=biblePassageStr.substring(parseDescr.nCharsParsed, biblePassageStr.length);
+			wordParser.parse(remainStr);
+			parseDescr.nWordsNotParsed=wordParser.mWords.length;
+			parseDescr.nCharsNotParsed=remainStr.length;
+		}	
+	}
+}*/
+
+class BibleUtilsGlobalData extends GlobalData
+{
+	displayLongBookName()
+	{ 
+		if (window.screen.width<380)
+			return false;
+		return storageGetItem("DisplayLongBookName", "Boolean", true);
+	}
+	setDisplayLongBookName(boolVal) { storageSetItem("DisplayLongBookName", boolVal); }
+	defaultBookNameType()
+	{
+		var lbn=globalData.displayLongBookName();
+		const type=lbn?BookNameType.eCaptionLoccumShort : BookNameType.eAbbrLoccum;
+		return type;
+	}
+	
+	setBiblePassageSel_displayLongBookName(boolVal) { storageSetItem("BiblePassageSel_DisplayLongBookName", boolVal); }
+	biblePassageSel_displayLongBookName() { return storageGetItem("BiblePassageSel_DisplayLongBookName", "Boolean", true); }
+}
+
+
+// cookies and google analytics ...
+function loadGoogleAnalytics(userInput)
+{
+	// GA-4: https://www.googletagmanager.com/gtag/js?id=G-RB29WQL467
+	jQuery.getScript('https://www.googletagmanager.com/gtag/js?id=UA-176093460-1', function(){
+		// Dieser Callback wird nach dem erfolgreichen Ladevorgang ausgeführt
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		
+		const GA4_MESS_ID='G-RB29WQL467'
+		/*
+		class KbGoogleAnalytics
+		{
+			addContentGroups(userInput)
+			{
+				if (null==userInput)
+					return;
+				
+				// this.addContentGroup(userInput.GA_AppMode);
+				
+				const bCDs=userInput.bibles_configData;
+				if (bCDs.length>1)
+				{
+					// this.addContentGroup('Bibelvergleich');
+					return;
+				}
+				
+				// attention: can be light weight BibleConfigData from Seitenansicht.js
+				const bCD=bCDs[0];
+				const bibleId=bCD.bibleId();
+				this.addContentGroup(bibleId);
+			}
+			addContentGroup(contentGroup) {
+				console.log('content_group', contentGroup);
+				gtag('config', this.mGA4_MESS_ID, {'content_group':contentGroup});
+			}
+		}*/		
+		
+		// const gaObj=new KbGoogleAnalytics();
+		// gaObj.mGA4_MESS_ID='G-RB29WQL467';
+		
+		gtag('js', new Date());
+		gtag('config', 'UA-176093460-1');
+		gtag('config', GA4_MESS_ID); // GA-4
+		
+		// gaObj.addContentGroups(userInput);
+	});
+}
+
+function initCookieInfoHandling(userInput)
+{
+	if (false==kbStorageEnabled())
+		return;
+	const jQ_cookie_panel=$("#cookie_panel_footer");
+	
+	document.getElementById("cookie_info_panel_save_button").addEventListener("click", function(event) {
+		kbLocalStorage().setItem("CookieInfoPanelClosed", true);
+		const bAllowed=$("#google_analytics_checkbox_id")[0].checked;
+		kbLocalStorage().setItem("GoogleAnalyticsAllowed", bAllowed);
+		jQ_cookie_panel.hide();
+		
+		if (bAllowed)
+			loadGoogleAnalytics(userInput);
+	});
+	
+	const bCookieInfoPanelClosed=readSpecifiedValue(kbLocalStorage().getItem("CookieInfoPanelClosed"), "Boolean");
+	if ((null===bCookieInfoPanelClosed || false===bCookieInfoPanelClosed) && false==globalData.isAppSubDomain())
+		jQ_cookie_panel.show();
+	else
+	{
+		const bAllowed=readSpecifiedValue(kbLocalStorage().getItem("GoogleAnalyticsAllowed"), "Boolean");
+		if (bAllowed)
+			loadGoogleAnalytics(userInput);
+	}
+}
